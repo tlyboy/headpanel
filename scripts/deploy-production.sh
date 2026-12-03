@@ -34,7 +34,12 @@ if [[ -x /root/.local/share/fnm/fnm ]]; then
   eval "$(/root/.local/share/fnm/fnm env --shell bash --use-on-cd --version-file-strategy=recursive --corepack-enabled --resolve-engines)"
 fi
 
-if command -v corepack >/dev/null 2>&1; then
+if [[ -d /root/.local/share/mise/shims ]]; then
+  export PATH="/root/.local/share/mise/shims:${PATH}"
+fi
+
+# A mise shim for corepack can exist without a working corepack behind it.
+if corepack --version >/dev/null 2>&1; then
   corepack enable pnpm
 elif ! command -v pnpm >/dev/null 2>&1; then
   # Node 25+ no longer bundles corepack, so install the pnpm version pinned in packageManager directly
@@ -49,7 +54,10 @@ if [[ -z "${node_command}" || -z "${pnpm_command}" ]]; then
 fi
 
 node_bin="$(readlink -f "${node_command}")"
-pnpm_entry="$(readlink -f "${pnpm_command}")"
+if [[ "$(basename -- "${node_bin}")" == "mise" ]]; then
+  # A mise shim links to mise itself. Keep the shim path, which survives Node.js upgrades.
+  node_bin="${node_command}"
+fi
 node_major="$(${node_bin} --version | sed -E 's/^v([0-9]+).*/\1/')"
 if [[ "${node_major}" != "26" ]]; then
   echo "Node.js 26 is required; found $(${node_bin} --version)." >&2
@@ -83,7 +91,7 @@ User=${HEADPANEL_SERVICE_USER}
 WorkingDirectory=${HEADPANEL_APP_DIR}
 EnvironmentFile=${HEADPANEL_ENV_FILE}
 Environment=PATH=${runtime_path}
-ExecStart=${node_bin} ${pnpm_entry} exec next start -H ${HEADPANEL_BIND_HOST} -p ${HEADPANEL_PORT}
+ExecStart=${node_bin} ${HEADPANEL_APP_DIR}/node_modules/next/dist/bin/next start -H ${HEADPANEL_BIND_HOST} -p ${HEADPANEL_PORT}
 Restart=always
 RestartSec=3
 TimeoutStopSec=30
