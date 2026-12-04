@@ -2,6 +2,7 @@ import 'server-only'
 
 import { existsSync, readFileSync } from 'node:fs'
 import Database from 'better-sqlite3'
+import { inCidr, parseIpv4 } from './ipv4'
 
 // headscale's REST API does not return node endpoints / host_info (only tailnet IPs and
 // route fields), so the only way to get a node's address on its local network is to read its SQLite database directly.
@@ -36,35 +37,6 @@ function resolveDbPath(): string {
     }
   }
   return DEFAULT_DB_PATH
-}
-
-function parseIpv4(ip: string): number | null {
-  const parts = ip.split('.')
-  if (parts.length !== 4) return null
-  let n = 0
-  for (const p of parts) {
-    if (!/^\d{1,3}$/.test(p)) return null
-    const v = Number(p)
-    if (v > 255) return null
-    n = (n << 8) | v
-  }
-  return n >>> 0
-}
-
-function inCidr(ip: number, cidr: string): boolean {
-  const m = cidr.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/)
-  if (!m) return false
-  const base = parseIpv4(m[1])
-  const len = Number(m[2])
-  if (base == null || len > 32) return false
-  if (len === 0) return true
-  const mask = (0xffffffff << (32 - len)) >>> 0
-  return (ip & mask) === (base & mask)
-}
-
-export function ipInCidr(ip: string, cidr: string): boolean {
-  const n = parseIpv4(ip)
-  return n != null && inCidr(n, cidr)
 }
 
 // Private subnets. Deliberately exclude 100.64/10 (those are tailnet addresses) and 198.18/15

@@ -1,14 +1,15 @@
 import 'server-only'
 
-import { onlyIpv4 } from '@/lib/format'
-import { ipInCidr, type NodeNetInfo } from '@/lib/headscale-db'
+import { pickIpv4 } from '@/lib/format'
+import type { NodeNetInfo } from '@/lib/headscale-db'
+import { indexIpv4Routes } from '@/lib/ipv4'
 import type { MergedNode } from '@/lib/nodes-sync'
 import type { TwinNetwork, TwinNode, TwinSite } from './twin'
 
 const UNPLACED_KEY = 'unplaced'
 
 const isLanRoute = (route: string) => !route.includes(':') && !route.endsWith('/0')
-const compareText = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+const compareText = new Intl.Collator(undefined, { numeric: true }).compare
 
 function emptySite(key: string, location: string | null, cidrs: string[]): TwinSite {
   return { key, location, cidrs, gateways: [], nodes: [] }
@@ -39,6 +40,7 @@ export function buildTwin(nodes: MergedNode[], netInfo: Map<string, NodeNetInfo>
 
   const served = new Set(nodes.flatMap((n) => n.subnetRoutes))
   const siteByRoute = new Map<string, TwinSite>()
+  const siteByLanIp = indexIpv4Routes<TwinSite>()
   const toTwinNode = (n: MergedNode): TwinNode => {
     const info = netInfo.get(n.id)
     return {
@@ -48,7 +50,7 @@ export function buildTwin(nodes: MergedNode[], netInfo: Map<string, NodeNetInfo>
       location: n.location,
       os: info?.os ?? null,
       deviceModel: info?.deviceModel ?? null,
-      ip: onlyIpv4(n.ipAddresses)[0] ?? null,
+      ip: pickIpv4(n.ipAddresses) ?? null,
       lanIp: info?.lanIps[0] ?? null,
       online: n.online,
       tags: n.tags.map((tag) => tag.replace(/^tag:/, '')),
@@ -67,7 +69,10 @@ export function buildTwin(nodes: MergedNode[], netInfo: Map<string, NodeNetInfo>
         routes.map((r) => siteByRoute.get(r)).find(Boolean) ||
         siteFor(routes[0], null, [])
       for (const cidr of routes) {
-        if (!siteByRoute.has(cidr)) siteByRoute.set(cidr, site)
+        if (!siteByRoute.has(cidr)) {
+          siteByRoute.set(cidr, site)
+          siteByLanIp.add(cidr, site)
+        }
         if (!site.cidrs.includes(cidr)) site.cidrs.push(cidr)
         site.gateways.push({ id: n.id, name: n.givenName, cidr, serving: served.has(cidr) })
       }
@@ -79,11 +84,8 @@ export function buildTwin(nodes: MergedNode[], netInfo: Map<string, NodeNetInfo>
     let site: TwinSite | undefined = n.location ? locationSite(n.location) : undefined
     if (!site) {
       for (const ip of lanIps) {
-        const route = [...siteByRoute.keys()].find((cidr) => ipInCidr(ip, cidr))
-        if (route) {
-          site = siteByRoute.get(route)
-          break
-        }
+        site = siteByLanIp.find(ip)
+        if (site) break
       }
     }
     if (!site) {

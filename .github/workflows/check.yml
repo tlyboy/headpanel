@@ -24,4 +24,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test:subnet-acl
+      - run: pnpm test:properties
       - run: pnpm test:routing

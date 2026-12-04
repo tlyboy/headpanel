@@ -169,8 +169,24 @@ export class HeadscaleClient {
   }
 
   async listNodes(): Promise<HsNode[]> {
-    const data = await this.request<{ nodes: HsNode[] }>('/node')
-    return data.nodes ?? []
+    const data = await this.request<{ nodes?: HsNode[] } | null | undefined>('/node')
+    const invalid = () =>
+      new HeadscaleError(502, 'headscale GET /node returned an invalid node list snapshot')
+    // Sync uses this response to delete metadata. Only an explicit array can be an empty snapshot.
+    if (!Array.isArray(data?.nodes)) throw invalid()
+
+    const ids = new Set<string>()
+    return data.nodes.map((node) => {
+      if (!node || typeof node.id !== 'string' || !node.id.trim() || ids.has(node.id)) {
+        throw invalid()
+      }
+      ids.add(node.id)
+      if (node.tags === undefined) return { ...node, tags: [] }
+      if (!Array.isArray(node.tags) || node.tags.some((tag) => typeof tag !== 'string')) {
+        throw invalid()
+      }
+      return node
+    })
   }
 
   async getNode(id: string): Promise<HsNode> {

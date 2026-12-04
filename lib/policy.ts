@@ -66,11 +66,9 @@ export function loadBaseline(): PolicyBaseline {
   return parsed as PolicyBaseline
 }
 
-// Deploy the baseline. Callers deploy before changing any panel data: if deployment fails, the whole operation fails,
-// avoiding a partial state where "headscale has changed but the panel reports an error."
-export async function applyPolicy(): Promise<void> {
+async function applyPolicy(policy: string): Promise<void> {
   try {
-    await setPolicy(JSON.stringify(loadBaseline(), null, 2))
+    await setPolicy(policy)
   } catch (e) {
     if (e instanceof HeadscaleError && /modes other than|policy\.mode/i.test(e.message)) {
       throw new PolicyReadOnlyError()
@@ -179,9 +177,21 @@ export function removeTag(tag: string): Mutator {
   }
 }
 
-// Update the baseline → deploy → roll back the file on failure. If writing the baseline succeeds but headscale rejects the new policy,
-// keeping the modified file would cause every later policy change to redeploy this bad rule, so it must be restored.
-export async function updateBaselineAndApply(mutate: Mutator): Promise<boolean> {
+// Next.js can load the policy module from multiple server chunks in the same process.
+const policyState: typeof globalThis & { headpanelPolicyWrite?: Promise<void> } = globalThis
+
+export function updateBaselineAndApply(mutate: Mutator): Promise<boolean> {
+  const write = (policyState.headpanelPolicyWrite ?? Promise.resolve()).then(() =>
+    writeBaselineAndApply(mutate),
+  )
+  policyState.headpanelPolicyWrite = write.then(
+    () => undefined,
+    () => undefined,
+  )
+  return write
+}
+
+async function writeBaselineAndApply(mutate: Mutator): Promise<boolean> {
   const path = baselinePath()
   const original = existsSync(/* turbopackIgnore: true */ path)
     ? readFileSync(/* turbopackIgnore: true */ path, 'utf8')
@@ -189,11 +199,12 @@ export async function updateBaselineAndApply(mutate: Mutator): Promise<boolean> 
   const baseline = loadBaseline()
   if (!mutate(baseline)) return false
 
-  writeFileSync(/* turbopackIgnore: true */ path, `${JSON.stringify(baseline, null, 2)}\n`, {
+  const policy = JSON.stringify(baseline, null, 2)
+  writeFileSync(/* turbopackIgnore: true */ path, `${policy}\n`, {
     mode: 0o600,
   })
   try {
-    await applyPolicy()
+    await applyPolicy(policy)
     return true
   } catch (e) {
     if (original == null) {

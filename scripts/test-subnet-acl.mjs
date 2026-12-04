@@ -73,6 +73,8 @@ let fixtureDir
 let policyPath
 let approve
 let revoke
+let addTag
+let updateBaselineAndApply
 const server = createServer(async (request, response) => {
   const reply = (status, body) => {
     response.writeHead(status, { 'content-type': 'application/json' })
@@ -100,7 +102,10 @@ const server = createServer(async (request, response) => {
   if (method === 'PUT' && url === '/api/v1/policy') {
     const { policy } = JSON.parse(raw)
     fixture.policyWrites.push(JSON.parse(policy))
-    if (fixture.rejectPolicy) return reply(503, { error: 'fixture policy service unavailable' })
+    const status = await fixture.policyStatus?.(fixture.policyWrites.length)
+    if (fixture.rejectPolicy || status === 503) {
+      return reply(503, { error: 'fixture policy service unavailable' })
+    }
     return reply(200, {})
   }
   fixture.unexpected.push({ method, url })
@@ -119,6 +124,9 @@ before(async () => {
   const actions = await import('../app/[locale]/(dash)/subnets/actions.ts')
   approve = actions.approveRouteAction
   revoke = actions.revokeRouteAction
+  const policy = await import('../lib/policy.ts')
+  addTag = policy.addTag
+  updateBaselineAndApply = policy.updateBaselineAndApply
 })
 
 afterEach(() => {
@@ -248,4 +256,70 @@ test('empty ACL and malformed baseline fail closed', async () => {
     assert.deepEqual(fixture.policyWrites, [])
     assert.equal(await rawFile(), before)
   }
+})
+
+test('rotating the policy order preserves every matching tag rule through approve and revoke', async () => {
+  const original = base()
+  const aclCount = original.acls.length
+  for (let offset = 0; offset < aclCount; offset++) {
+    const policy = {
+      ...original,
+      acls: [...original.acls.slice(offset), ...original.acls.slice(0, offset)],
+    }
+    for (const cidr of [route, ipv6]) {
+      const expected = withDestination(
+        policy,
+        [1, 5].map((index) => (index + aclCount - offset) % aclCount),
+        cidr,
+      )
+      await reset(policy, [node('1', [blue], [existing])])
+      assert.deepEqual(await approve('1', cidr), { ok: true })
+      await expectPolicy(expected)
+
+      fixture.policyWrites = []
+      assert.deepEqual(await revoke('1', cidr), { ok: true })
+      await expectPolicy(policy)
+      assert.deepEqual(fixture.routeWrites, [
+        { id: '1', routes: [existing, cidr] },
+        { id: '1', routes: [existing] },
+      ])
+    }
+  }
+})
+
+test('a failed policy request cannot roll back another request that was already waiting', async () => {
+  const original = base()
+  await reset(original, [])
+  const receivingFirstPut = Promise.withResolvers()
+  const releaseFirstPut = Promise.withResolvers()
+  fixture.policyStatus = async (count) => {
+    if (count !== 1) return 200
+    receivingFirstPut.resolve()
+    await releaseFirstPut.promise
+    return 503
+  }
+
+  const first = assert.rejects(
+    updateBaselineAndApply(addTag('tag:transaction-a', 'fixture@')),
+    /503/,
+  )
+  await receivingFirstPut.promise
+  const second = updateBaselineAndApply(addTag('tag:transaction-b', 'fixture@'))
+  releaseFirstPut.resolve()
+  await first
+  assert.equal(await second, true)
+
+  const expected = structuredClone(original)
+  expected.tagOwners['tag:transaction-b'] = ['fixture@']
+  expected.acls.push(rule(['tag:transaction-b'], ['tag:transaction-b:*']))
+  assert.deepEqual(
+    fixture.policyWrites.at(-1),
+    expected,
+    'remote policy from the successful request',
+  )
+  assert.deepEqual(
+    JSON.parse(await rawFile()),
+    expected,
+    'local baseline from the successful request',
+  )
 })
