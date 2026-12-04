@@ -149,6 +149,9 @@ openssl rand -hex 16
 sudoedit /etc/headpanel/headpanel.env
 ```
 
+The service reads this file in systemd `EnvironmentFile` format. Use quotes
+around values that contain spaces or special characters.
+
 Recommended same-host, separate-subdomain, API-only configuration:
 
 ```dotenv
@@ -179,7 +182,14 @@ sudo systemctl status headpanel --no-pager
 curl -fsSL http://127.0.0.1:3000/login >/dev/null
 ```
 
+The [deployment script](../scripts/deploy-production.sh) lists all supported
+overrides, including the environment file, service name, and service user.
+
 ### Optional host control
+
+When upgrading an older deployment, set `HEADSCALE_HOST_CONTROL` explicitly.
+If it is unset and all three host paths below are configured, the panel
+enables host control for compatibility.
 
 Host control lets the panel edit `/etc/headscale/config.yaml` and restart
 Headscale. Enable it only when this privilege is required:

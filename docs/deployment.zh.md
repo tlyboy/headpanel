@@ -165,6 +165,8 @@ openssl rand -hex 16
 sudoedit /etc/headpanel/headpanel.env
 ```
 
+systemd 按 `EnvironmentFile` 格式读取该文件。值包含空格或特殊字符时请加引号。
+
 同机、独立子域名、API-only 模式的推荐配置：
 
 ```dotenv
@@ -209,7 +211,12 @@ sudo systemctl status headpanel --no-pager
 curl -fsSL http://127.0.0.1:3000/login >/dev/null
 ```
 
+[部署脚本](../scripts/deploy-production.sh)列出了可覆盖的参数，包括环境文件、服务名和运行用户。
+
 ### 可选：启用同机主机控制
+
+升级旧部署时请显式设置 `HEADSCALE_HOST_CONTROL`。未设置该变量且下方三个本机路径
+均已配置时，面板会为兼容旧部署启用主机控制。
 
 主机控制允许面板修改 `/etc/headscale/config.yaml` 并执行 `systemctl restart headscale`，
 权限明显高于 API-only 模式。只有确实需要“网段设置”功能时才启用：
