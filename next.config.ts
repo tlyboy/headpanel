@@ -12,7 +12,10 @@ if (
 }
 
 const nextConfig: NextConfig = {
-  agentRules: false,
+  experimental: {
+    agentFeedback: true,
+    optimizePackageImports: ['simple-icons'],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -23,12 +26,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  agentRules: false,
   compress: false,
   reactCompiler: true,
   basePath: rawBasePath,
-  experimental: {
-    optimizePackageImports: ['simple-icons'],
-  },
 }
 
 export default withNextIntl(nextConfig)
