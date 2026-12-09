@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { registerHooks } from 'node:module'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { test, vi } from 'vitest'
+
+vi.mock('server-only', () => ({}))
+vi.mock('next/server', () => ({ after: () => {} }))
 
 test('invalid snapshots preserve node metadata, while an explicit empty list can remove it', async () => {
-  const root = fileURLToPath(new URL('../', import.meta.url))
   const fixture = await mkdtemp(join(tmpdir(), 'headpanel-node-sync-'))
   const pending = []
   const api = createServer((request, response) => {
@@ -18,33 +17,6 @@ test('invalid snapshots preserve node metadata, while an explicit empty list can
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify(pending.shift()))
   })
-  const hooks = registerHooks({
-    resolve(spec, context, next) {
-      if (spec === 'server-only') {
-        return { url: 'data:text/javascript,export%20%7B%7D', shortCircuit: true }
-      }
-      if (spec === 'next/server') {
-        return {
-          url: 'data:text/javascript,export%20function%20after()%20%7B%7D',
-          shortCircuit: true,
-        }
-      }
-      if (spec.startsWith('@/')) {
-        const source = join(root, spec.slice(2))
-        return next(
-          pathToFileURL(existsSync(source + '.ts') ? source + '.ts' : join(source, 'index.ts'))
-            .href,
-          context,
-        )
-      }
-      if (spec.startsWith('./')) {
-        const source = new URL(spec + '.ts', context.parentURL)
-        if (existsSync(source)) return next(source.href, context)
-      }
-      return next(spec, context)
-    },
-  })
-
   let sqlite
   try {
     api.listen(0, '127.0.0.1')
@@ -91,7 +63,6 @@ test('invalid snapshots preserve node metadata, while an explicit empty list can
     assert.deepEqual(await syncAndListNodes(), [])
     assert.equal(readNote.get(node.id), undefined)
   } finally {
-    hooks.deregister()
     sqlite?.close()
     if (api.listening) {
       const closed = once(api, 'close')

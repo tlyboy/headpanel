@@ -2,13 +2,18 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { after, afterEach, before, test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { afterAll, afterEach, beforeAll, test, vi } from 'vitest'
 
-const root = fileURLToPath(new URL('../', import.meta.url))
+vi.mock('server-only', () => ({}))
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+vi.mock('next-intl/server', () => ({
+  getTranslations: async () => (key, fields) => (fields ? key + ': ' + fields.reason : key),
+}))
+vi.mock('@/lib/auth', () => ({ requireSession: async () => ({ sub: 1, role: 'super' }) }))
+vi.mock('@/lib/db', () => ({ auditAfter: () => {} }))
+
 const apiKey = 'subnet-acl-test'
 const route = '192.0.2.0/24'
 const existing = '198.51.100.0/24'
@@ -44,29 +49,6 @@ const withDestination = (original, indices, cidr) => {
   }
   return expected
 }
-
-const stubs = new Map([
-  ['server-only', 'export {}'],
-  ['next/cache', 'export const revalidatePath = () => {}'],
-  [
-    'next-intl/server',
-    'export const getTranslations = async () => (key, fields) => key + (fields ? ": " + fields.reason : "")',
-  ],
-  ['@/lib/auth', 'export const requireSession = async () => ({ sub: 1, role: "super" })'],
-  ['@/lib/db', 'export const auditAfter = () => {}'],
-])
-const hooks = registerHooks({
-  resolve(spec, context, nextResolve) {
-    const stub = stubs.get(spec)
-    if (stub !== undefined) {
-      return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
-    }
-    if (spec.startsWith('@/')) {
-      return nextResolve(pathToFileURL(join(root, spec.slice(2) + '.ts')).href, context)
-    }
-    return nextResolve(spec, context)
-  },
-})
 
 let fixture
 let fixtureDir
@@ -111,7 +93,7 @@ const server = createServer(async (request, response) => {
   fixture.unexpected.push({ method, url })
   return reply(404, { error: 'unhandled fixture request' })
 })
-before(async () => {
+beforeAll(async () => {
   fixtureDir = await mkdtemp(join(tmpdir(), 'headpanel-subnet-acl-'))
   policyPath = join(fixtureDir, 'baseline.json')
 
@@ -133,8 +115,7 @@ afterEach(() => {
   assert.deepEqual(fixture?.unexpected ?? [], [], 'unexpected Headscale REST requests')
 })
 
-after(async () => {
-  hooks.deregister()
+afterAll(async () => {
   try {
     if (server.listening) {
       const closed = once(server, 'close')

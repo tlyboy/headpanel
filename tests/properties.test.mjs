@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
-import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { test } from 'node:test'
+import { test, vi } from 'vitest'
 import { displayTarget, legacyNodeId, routeTarget } from '../lib/audit.ts'
 import { indexIpv4Routes } from '../lib/ipv4.ts'
 import { psDownloadAndRun } from '../lib/ps-command.ts'
 import { filterByTags } from '../app/[locale]/(dash)/dashboard/twin.ts'
 import { layoutTwin } from '../app/[locale]/(dash)/dashboard/twin-layout.ts'
+import { auditActions } from '../messages/en.json'
+
+vi.mock('server-only', () => ({}))
+vi.mock('next/server', () => ({ after: () => {} }))
+vi.mock('next-intl/server', () => ({ getMessages: async () => ({ auditActions }) }))
 
 function seededNumbers(seed) {
   return () => {
@@ -152,46 +154,12 @@ test('all generated PowerShell downloads select TLS 1.2 before invocation', () =
 
 test('audit cursors visit every matching row and resolve flat, dotted action keys', async (t) => {
   const fixture = await mkdtemp(join(tmpdir(), 'headpanel-audit-test-'))
-  const root = fileURLToPath(new URL('../', import.meta.url))
   const previousDatabase = process.env.DATABASE_URL
   process.env.DATABASE_URL = join(fixture, 'audit.sqlite')
-  t.after(async () => {
+  t.onTestFinished(async () => {
     if (previousDatabase === undefined) delete process.env.DATABASE_URL
     else process.env.DATABASE_URL = previousDatabase
     await rm(fixture, { recursive: true, force: true })
-  })
-  const { auditActions } = JSON.parse(
-    await readFile(new URL('../messages/en.json', import.meta.url), 'utf8'),
-  )
-  const stubs = new Map([
-    ['server-only', 'export {}'],
-    ['next/server', 'export function after() {}'],
-    [
-      'next-intl/server',
-      'export const getMessages = async () => (' + JSON.stringify({ auditActions }) + ')',
-    ],
-  ])
-  const hooks = registerHooks({
-    resolve(spec, context, next) {
-      if (stubs.has(spec)) {
-        return {
-          url: 'data:text/javascript,' + encodeURIComponent(stubs.get(spec)),
-          shortCircuit: true,
-        }
-      }
-      if (spec.startsWith('@/')) {
-        const path = join(root, spec.slice(2))
-        return next(
-          pathToFileURL(existsSync(path + '.ts') ? path + '.ts' : join(path, 'index.ts')).href,
-          context,
-        )
-      }
-      if (spec.startsWith('./') && context.parentURL.startsWith('file:')) {
-        const path = fileURLToPath(new URL(spec + '.ts', context.parentURL))
-        if (existsSync(path)) return next(pathToFileURL(path).href, context)
-      }
-      return next(spec, context)
-    },
   })
   let sqlite
   try {
@@ -232,6 +200,5 @@ test('audit cursors visit every matching row and resolve flat, dotted action key
     }
   } finally {
     sqlite?.close()
-    hooks.deregister()
   }
 })

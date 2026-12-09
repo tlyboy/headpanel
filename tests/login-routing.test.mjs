@@ -6,12 +6,11 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { test } from 'vitest'
 
 const scriptName = 'install-tailscale.sh'
 const script = await readFile(join('scripts', scriptName), 'utf8')
 const next = 'node_modules/next/dist/bin/next'
-const basePaths = process.argv.length > 2 ? process.argv.slice(2) : ['', '/panel']
-const fixtureDir = await mkdtemp(join(tmpdir(), 'headpanel-routing-'))
 
 async function availablePort() {
   const listener = createServer().listen(0, 'localhost')
@@ -51,16 +50,7 @@ async function followLogin(origin, basePath, language, expectedPath) {
   throw new Error(`Too many redirects: ${JSON.stringify(hops)}`)
 }
 
-async function probe(basePath, name, operation) {
-  try {
-    console.log(JSON.stringify({ basePath, name, pass: true, observed: await operation() }))
-  } catch (error) {
-    console.log(JSON.stringify({ basePath, name, pass: false, observed: String(error) }))
-    process.exitCode = 1
-  }
-}
-
-async function testBuild(basePath) {
+async function testBuild(basePath, fixtureDir) {
   const env = {
     ...process.env,
     HEADPANEL_BASE_PATH: basePath,
@@ -103,52 +93,40 @@ async function testBuild(basePath) {
       }
     }
     assert.ok(ready, 'Production server did not start')
-    await probe(basePath, 'english login', () =>
-      followLogin(origin, basePath, 'en', basePath + '/login'),
-    )
-    await probe(basePath, 'chinese login', () =>
-      followLogin(origin, basePath, 'zh-CN', basePath + '/zh/login'),
-    )
-    await probe(basePath, 'localized login page', async () => {
-      const response = await fetch(origin + basePath + '/zh/login', {
-        redirect: 'manual',
-        signal: AbortSignal.timeout(5000),
-      })
-      await response.body?.cancel()
-      assert.equal(response.status, 200)
-      return response.status
+    await followLogin(origin, basePath, 'en', basePath + '/login')
+    await followLogin(origin, basePath, 'zh-CN', basePath + '/zh/login')
+
+    const localizedLogin = await fetch(origin + basePath + '/zh/login', {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
     })
-    await probe(basePath, 'public script download', async () => {
-      const response = await fetch(scriptURL, {
-        redirect: 'manual',
-        signal: AbortSignal.timeout(5000),
-      })
-      assert.equal(response.status, 200)
-      assert.ok((await response.text()) === script, 'Downloaded script differs from the source')
-      return { status: response.status, matchesSource: true }
+    await localizedLogin.body?.cancel()
+    assert.equal(localizedLogin.status, 200)
+
+    const download = await fetch(scriptURL, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
     })
+    assert.equal(download.status, 200)
+    assert.equal(await download.text(), script, 'Downloaded script differs from the source')
   } finally {
     server.kill()
     await exited
   }
 }
 
-try {
-  for (const basePath of basePaths) {
+test.each([
+  { label: 'the root', basePath: '' },
+  { label: '/panel', basePath: '/panel' },
+])(
+  'serves localized login and public downloads under $label',
+  { timeout: 180_000 },
+  async ({ basePath }) => {
+    const fixtureDir = await mkdtemp(join(tmpdir(), 'headpanel-routing-'))
     try {
-      await testBuild(basePath)
-    } catch (error) {
-      console.log(
-        JSON.stringify({
-          basePath,
-          name: 'production build and startup',
-          pass: false,
-          observed: String(error),
-        }),
-      )
-      process.exitCode = 1
+      await testBuild(basePath, fixtureDir)
+    } finally {
+      await rm(fixtureDir, { recursive: true, force: true })
     }
-  }
-} finally {
-  await rm(fixtureDir, { recursive: true, force: true })
-}
+  },
+)
