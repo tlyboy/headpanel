@@ -215,3 +215,46 @@ async function writeBaselineAndApply(mutate: Mutator): Promise<boolean> {
     throw e
   }
 }
+
+function tagRules(b: PolicyBaseline, tag: string) {
+  return (b.acls ?? []).filter(
+    (r) => r.action === 'accept' && r.src.length === 1 && r.src[0] === tag,
+  )
+}
+
+export function subnetAccess(b: PolicyBaseline, route: string) {
+  const options = declaredTags(b).filter((tag) => tagRules(b, tag).length > 0)
+  const selected = options.filter((tag) =>
+    tagRules(b, tag).some((r) => r.dst.includes(route + ':*')),
+  )
+  return { options, selected }
+}
+
+export function setSubnetTags(
+  route: string,
+  expected: string[],
+  next: string[],
+  conflict: string,
+): Mutator {
+  return (b) => {
+    const { options, selected } = subnetAccess(b, route)
+    if (
+      JSON.stringify(expected) !== JSON.stringify(selected) ||
+      next.some((tag) => !options.includes(tag))
+    ) {
+      throw new BaselineNotWritableError(conflict)
+    }
+    const dst = route + ':*'
+    let changed = false
+    for (const tag of options) {
+      const allow = next.includes(tag)
+      for (const rule of tagRules(b, tag)) {
+        if (rule.dst.includes(dst) === allow) continue
+        if (allow) rule.dst.push(dst)
+        else rule.dst = rule.dst.filter((d) => d !== dst)
+        changed = true
+      }
+    }
+    return changed
+  }
+}

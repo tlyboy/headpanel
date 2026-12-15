@@ -22,6 +22,8 @@ import {
   type ColumnDef,
 } from '@/components/columns'
 import { STICKY_ACTIONS } from '@/lib/table'
+import { loadBaseline, subnetAccess, PolicyBaselineError } from '@/lib/policy'
+import { SubnetTags } from './subnet-tags'
 import { RouteRowActions } from './row-actions'
 
 const PAGE = 'subnets'
@@ -74,6 +76,13 @@ export default async function SubnetsPage({
   const rawQ = sp.q
   const q = ((Array.isArray(rawQ) ? rawQ[0] : rawQ) ?? '').trim().toLowerCase()
   const nodes = await listNodes()
+  let baseline: ReturnType<typeof loadBaseline> | null
+  try {
+    baseline = loadBaseline()
+  } catch (error) {
+    if (!(error instanceof PolicyBaselineError)) throw error
+    baseline = null
+  }
   // It's hard to tell which machine this route goes through from the node name and tailnet IP alone, so include the LAN address
   const netInfo = readNodeNetInfo()
 
@@ -106,6 +115,7 @@ export default async function SubnetsPage({
     .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
   const columns: ColumnDef[] = [
     { key: 'route', label: t('route') },
+    { key: 'accessTags', label: t('accessTags') },
     { key: 'node', label: t('node') },
     { key: 'lanIp', label: t('lanIp') },
     { key: 'status', label: t('status') },
@@ -123,12 +133,13 @@ export default async function SubnetsPage({
       />
 
       <VirtualTable
-        minWidth="56rem"
+        minWidth="67rem"
         colSpan={visibleCount(columns, hidden)}
         empty={t('empty')}
         head={
           <>
             {show('route') && <TableHead className="w-40">{t('route')}</TableHead>}
+            {show('accessTags') && <TableHead>{t('accessTags')}</TableHead>}
             {show('node') && <TableHead>{t('node')}</TableHead>}
             {show('lanIp') && <TableHead className="w-48">{t('lanIp')}</TableHead>}
             {show('status') && <TableHead className="w-24">{t('status')}</TableHead>}
@@ -136,8 +147,9 @@ export default async function SubnetsPage({
             <TableHead className={STICKY_ACTIONS} aria-label={t('actions')} />
           </>
         }
-        rows={routes.flatMap(([route, list]) =>
-          list.map((e, i) => ({
+        rows={routes.flatMap(([route, list]) => {
+          const access = baseline && subnetAccess(baseline, route)
+          return list.map((e, i) => ({
             key: String(`${route}:${e.node.id}`),
             cells: (
               <>
@@ -145,6 +157,22 @@ export default async function SubnetsPage({
                   <TableCell className="font-mono text-xs">
                     {/* When multiple rows share a subnet, show the subnet only on the first row to visually group them */}
                     {i === 0 ? route : ''}
+                  </TableCell>
+                )}
+                {show('accessTags') && (
+                  <TableCell>
+                    {i === 0 &&
+                      (!list.some((entry) => entry.approved) ? (
+                        '—'
+                      ) : access ? (
+                        <SubnetTags
+                          key={route + JSON.stringify(access.selected)}
+                          route={route}
+                          {...access}
+                        />
+                      ) : (
+                        t('aclUnavailable')
+                      ))}
                   </TableCell>
                 )}
                 {show('node') && (
@@ -191,8 +219,8 @@ export default async function SubnetsPage({
                 </TableCell>
               </>
             ),
-          })),
-        )}
+          }))
+        })}
       />
 
       <Fold title={t('howto.title')} summary={t('howto.summary')}>

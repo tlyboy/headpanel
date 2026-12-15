@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server'
 import { requireSession } from '@/lib/auth'
 import { routeTarget } from '@/lib/audit'
 import { auditAfter } from '@/lib/db'
-import { addSubnetDst, removeSubnetDst, updateBaselineAndApply } from '@/lib/policy'
+import { addSubnetDst, removeSubnetDst, setSubnetTags, updateBaselineAndApply } from '@/lib/policy'
 import { approveRoutes, getNode, listNodes, HeadscaleError, type HsNode } from '@/lib/headscale'
 
 export interface RouteResult {
@@ -149,6 +149,37 @@ export async function makePrimaryAction(route: string, targetNodeId: string): Pr
     })
     revalidatePath('/subnets')
     revalidatePath('/nodes')
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, error: errMsg(e, t('unknown')) }
+  }
+}
+
+export async function setSubnetTagsAction(
+  route: string,
+  expected: string[],
+  tags: string[],
+): Promise<RouteResult> {
+  const [session, t] = await Promise.all([requireSession(), getTranslations('actionErrors')])
+  try {
+    if (
+      !Array.isArray(expected) ||
+      !Array.isArray(tags) ||
+      !tags.every((tag) => typeof tag === 'string')
+    ) {
+      return { ok: false, error: t('tagUnknown') }
+    }
+    const nodes = await listNodes()
+    if (typeof route !== 'string' || !nodes.some((n) => n.approvedRoutes?.includes(route))) {
+      return { ok: false, error: t('routeNotApproved') }
+    }
+    const next = [...new Set(tags)].sort()
+    if (await updateBaselineAndApply(setSubnetTags(route, expected, next, t('subnetChanged')))) {
+      auditAfter('policy.setSubnetTags', route, `[${expected.join(',')}] → [${next.join(',')}]`, {
+        actor: session.sub,
+      })
+    }
+    revalidatePath('/subnets')
     return { ok: true }
   } catch (e) {
     return { ok: false, error: errMsg(e, t('unknown')) }

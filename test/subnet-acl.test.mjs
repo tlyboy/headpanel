@@ -304,3 +304,46 @@ test('a failed policy request cannot roll back another request that was already 
     'local baseline from the successful request',
   )
 })
+
+test('subnet editor reads and replaces only declared single-tag grants across all routers', async () => {
+  const { setSubnetTagsAction } = await import('../app/[locale]/(dash)/subnets/actions.ts')
+  const { subnetAccess } = await import('../lib/policy.ts')
+  const original = withDestination(base(), [2, 4], route)
+  original.acls.push(rule(['100.64.0.23'], [route + ':*']))
+  original.acls[1].dst.push(route + ':443')
+  await reset(original, [node('1', [green], [route]), node('2', [green], [route])])
+  assert.deepEqual(subnetAccess(original, route).selected, [green])
+  assert.deepEqual(await setSubnetTagsAction(route, [green], [blue]), { ok: true })
+  const expected = withDestination(original, [1, 5], route)
+  expected.acls[2].dst.pop()
+  await expectPolicy(expected)
+  assert.deepEqual(subnetAccess(JSON.parse(await rawFile()), route).selected, [blue])
+  assert.equal((await setSubnetTagsAction(route, [green], [])).ok, false)
+  assert.deepEqual(await setSubnetTagsAction(route, [blue], [blue]), { ok: true })
+  await expectPolicy(expected)
+  fixture.policyWrites = []
+  assert.deepEqual(await setSubnetTagsAction(route, [blue], []), { ok: true })
+  original.acls[2].dst.pop()
+  await expectPolicy(original)
+  assert.deepEqual(fixture.routeWrites, [])
+})
+
+test('subnet editor rejects unapproved routes and unmanaged tags and rolls back failed saves', async () => {
+  const { setSubnetTagsAction } = await import('../app/[locale]/(dash)/subnets/actions.ts')
+  const original = base()
+  original.tagOwners['tag:orphan'] = ['fixture@']
+  const raw = await reset(original, [node('1', [green], [route])])
+  for (const [cidr, tags] of [
+    [existing, [blue]],
+    [route, ['tag:unknown']],
+    [route, ['tag:orphan']],
+    [route, 'bad'],
+  ]) {
+    assert.equal((await setSubnetTagsAction(cidr, [], tags)).ok, false)
+  }
+  assert.deepEqual(fixture.policyWrites, [])
+  fixture.rejectPolicy = true
+  assert.equal((await setSubnetTagsAction(route, [], [blue])).ok, false)
+  assert.equal(fixture.policyWrites.length, 1)
+  assert.equal(await rawFile(), raw)
+})
