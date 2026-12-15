@@ -48,4 +48,4 @@ export function filterByTags(network: TwinNetwork, tags: string[]): TwinNetwork 
   return { sites }
 }
 
-export const isServing = (site: TwinSite) => site.gateways.every((g) => g.serving)
+export const hasDownGateway = (site: TwinSite) => site.gateways.some((g) => !g.serving)

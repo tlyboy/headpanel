@@ -296,6 +296,7 @@
     "noteCleared": "(cleared)",
     "subnetChanged": "Subnet access or tags changed. Refresh and try again.",
     "routeNotApproved": "That node has not approved this route",
+    "standbyRestoreFailed": "Failed to restore standby routes on {nodes}. Check route approvals.",
     "primaryNotSwitched": "headscale did not switch the serving node as expected; refresh and check the current state",
     "routeApprovedAclFailed": "The route was approved but the ACL update failed: {reason}. The subnet may still be unreachable — check the policy baseline.",
     "routeRevokedAclFailed": "The route was revoked but the ACL cleanup failed: {reason}. Check the policy baseline.",
@@ -313,9 +314,14 @@
     "route": "Subnet",
     "node": "Node",
     "status": "Status",
+    "noMatches": "No matching routes. Try another term or clear the search.",
     "accessTags": "Access tags",
     "editTags": "Access tags for {route}",
     "tagHint": "Selected tags can reach all ports on this subnet across all routers. Device tags, port-specific rules and multi-source rules stay unchanged.",
+    "noRules": "No editable single-tag rules. Create a tag on the Devices page first.",
+    "adding": "Grant access to {tags}",
+    "removing": "Remove access for {tags}",
+    "unconfirmed": "Could not confirm the result. Refresh and verify before retrying.",
     "noTags": "None selected",
     "emptyTags": "Clearing all tags removes single-tag, all-port grants for this subnet.",
     "tagsSaved": "Access tags saved",
@@ -358,7 +364,7 @@
     "makePrimaryTitle": "Let {node} serve {route}?",
     "makePrimaryDescription": "headscale offers no way to pin the serving node, so the others are revoked to force the switch and then restored as standbys. The subnet may drop briefly during the switch; if anything fails midway, the revoked standbys are restored automatically.",
     "madePrimary": "Serving node switched",
-    "searchPlaceholder": "Search route / node / LAN IP"
+    "searchPlaceholder": "Search subnet / access tag / device / IP"
   },
   "auditActions": {
     "accesskey.gen": "Generate API key",

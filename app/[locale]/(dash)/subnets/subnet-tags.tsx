@@ -36,10 +36,15 @@ export function SubnetTags({
   const [picked, setPicked] = useState(selected)
   const [pending, start] = useTransition()
   useResetOnHide(() => setOpen(false))
+  const added = picked.filter((tag) => !selected.includes(tag))
+  const removed = selected.filter((tag) => !picked.includes(tag))
   const title = t('editTags', { route })
   function save() {
     start(async () => {
-      const result = await setSubnetTagsAction(route, selected, picked)
+      const result = await setSubnetTagsAction(route, selected, picked).catch(() => ({
+        ok: false,
+        error: t('unconfirmed'),
+      }))
       if (!result.ok) {
         toast.error(result.error ?? common('operationFailed'))
         router.refresh()
@@ -70,15 +75,26 @@ export function SubnetTags({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t('tagHint')}</DialogDescription>
         </DialogHeader>
-        <fieldset disabled={pending} className="max-h-64 overflow-y-auto p-1">
+        {!options.length && <p className="text-sm">{t('noRules')}</p>}
+        <fieldset aria-busy={pending} disabled={pending} className="max-h-64 overflow-y-auto p-1">
           <TagChecklist options={options} picked={picked} onChange={setPicked} />
         </fieldset>
-        {!picked.length && <p className="text-sm text-muted-foreground">{t('emptyTags')}</p>}
+        <div role="status" className="space-y-1 text-sm break-words">
+          {added.length > 0 && <p>{t('adding', { tags: added.map(tagLabel).join(', ') })}</p>}
+          {removed.length > 0 && (
+            <p className="text-destructive">
+              {t('removing', { tags: removed.map(tagLabel).join(', ') })}
+            </p>
+          )}
+        </div>
+        {removed.length > 0 && !picked.length && (
+          <p className="text-sm text-muted-foreground">{t('emptyTags')}</p>
+        )}
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
             {common('cancel')}
           </Button>
-          <Button disabled={pending || !options.length} onClick={save}>
+          <Button disabled={pending || (!added.length && !removed.length)} onClick={save}>
             {pending ? t('working') : common('save')}
           </Button>
         </DialogFooter>

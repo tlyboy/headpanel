@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import type { TwinColors } from './twin-colors'
 import { modelHeight, systemModel } from './twin-models'
-import { isServing } from './twin'
+import { hasDownGateway } from './twin'
 import {
   PLATFORM_HEIGHT,
   PLATFORM_TOP,
@@ -90,13 +90,13 @@ export function buildInstances(layout: TwinLayout, colors: TwinColors): TwinInst
 
   for (const placedSite of layout.sites) {
     const { site, x, z, width, depth, nodes } = placedSite
-    const serving = isServing(site)
+    const down = hasDownGateway(site)
     solids.push({
       position: [x, 0, z],
       size: [width, PLATFORM_HEIGHT, depth],
-      color: serving ? platform : downPlatform,
+      color: down ? downPlatform : platform,
     })
-    outlineSite(placedSite, serving ? border : destructive, linePositions, lineColors)
+    outlineSite(placedSite, down ? destructive : border, linePositions, lineColors)
 
     for (const placed of nodes) {
       const [nx, nz] = [x + placed.x, z + placed.z]

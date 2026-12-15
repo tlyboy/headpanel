@@ -77,6 +77,9 @@ const server = createServer(async (request, response) => {
   for await (const chunk of request) raw += chunk
   if (method === 'POST' && matched?.[2] && fixture.nodes.has(matched[1])) {
     const { routes } = JSON.parse(raw)
+    if (fixture.onRouteWrite && !(await fixture.onRouteWrite(matched[1], routes))) {
+      return reply(503, { error: 'route rejected' })
+    }
     fixture.routeWrites.push({ id: matched[1], routes })
     fixture.nodes.get(matched[1]).approvedRoutes = routes
     return reply(200, {})
@@ -285,10 +288,13 @@ test('a failed policy request cannot roll back another request that was already 
     /503/,
   )
   await receivingFirstPut.promise
+  const { loadBaseline } = await import('../lib/policy.ts')
+  const visible = loadBaseline()
   const second = updateBaselineAndApply(addTag('tag:transaction-b', 'fixture@'))
   releaseFirstPut.resolve()
   await first
   assert.equal(await second, true)
+  assert.deepEqual(visible, original)
 
   const expected = structuredClone(original)
   expected.tagOwners['tag:transaction-b'] = ['fixture@']
@@ -346,4 +352,83 @@ test('subnet editor rejects unapproved routes and unmanaged tags and rolls back 
   assert.equal((await setSubnetTagsAction(route, [], [blue])).ok, false)
   assert.equal(fixture.policyWrites.length, 1)
   assert.equal(await rawFile(), raw)
+})
+
+test('overlapping approvals preserve both routes and both grants on one node', async () => {
+  await reset(base(), [node('1', [blue])])
+  const entered = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  fixture.onRouteWrite = async (_id, routes) => {
+    if (routes.length === 1 && routes.includes(route)) {
+      entered.resolve()
+      await release.promise
+    }
+    return true
+  }
+  const first = approve('1', route)
+  await entered.promise
+  const second = approve('1', ipv6)
+  await new Promise((resolve) => setTimeout(resolve, 40))
+  release.resolve()
+  assert.deepEqual(await Promise.all([first, second]), [{ ok: true }, { ok: true }])
+  assert.deepEqual(fixture.nodes.get('1').approvedRoutes, [route, ipv6])
+  assert.deepEqual(
+    JSON.parse(await rawFile()),
+    withDestination(withDestination(base(), [1, 5], route), [1, 5], ipv6),
+  )
+})
+
+test('a failed standby restore cannot report success or block subsequent operations', async () => {
+  const { makePrimaryAction } = await import('../app/[locale]/(dash)/subnets/actions.ts')
+  const target = node('1', [blue], [route])
+  await reset(base(), [target, node('2', [green], [route, existing]), node('3', [green], [route])])
+  fixture.onRouteWrite = async (id, routes) => {
+    target.subnetRoutes = [route]
+    return !(id === '2' && routes.includes(route))
+  }
+  const result = await makePrimaryAction(route, '1')
+  assert.equal(result.ok, false)
+  assert.match(result.error, /standbyRestoreFailed/)
+  assert.deepEqual(fixture.nodes.get('3').approvedRoutes, [route])
+  fixture.onRouteWrite = undefined
+  assert.deepEqual(await approve('2', route), { ok: true })
+})
+
+test('malformed ACL shapes degrade to a policy error and never write', async () => {
+  const { loadBaseline, PolicyBaselineError } = await import('../lib/policy.ts')
+  for (const invalid of [
+    { acls: {} },
+    { acls: [null] },
+    { acls: [{ action: 'accept', src: 'tag:blue', dst: [] }] },
+    { tagOwners: [] },
+  ]) {
+    const raw = await reset(invalid, [])
+    assert.throws(loadBaseline, PolicyBaselineError)
+    await assert.rejects(
+      updateBaselineAndApply(addTag('tag:test', 'fixture@')),
+      PolicyBaselineError,
+    )
+    assert.equal(await rawFile(), raw)
+    assert.deepEqual(fixture.policyWrites, [])
+  }
+})
+
+test('a queued editor cannot regrant access after the last router is revoked', async () => {
+  const { setSubnetTagsAction } = await import('../app/[locale]/(dash)/subnets/actions.ts')
+  await reset(base(), [node('1', [green], [route])])
+  const entered = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  fixture.onRouteWrite = async () => {
+    entered.resolve()
+    await release.promise
+    return true
+  }
+  const removing = revoke('1', route)
+  await entered.promise
+  const editing = setSubnetTagsAction(route, [], [blue])
+  release.resolve()
+  assert.deepEqual(await removing, { ok: true })
+  assert.deepEqual(await editing, { ok: false, error: 'routeNotApproved' })
+  assert.deepEqual(fixture.policyWrites, [])
+  assert.deepEqual(fixture.nodes.get('1').approvedRoutes, [])
 })

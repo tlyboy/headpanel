@@ -103,16 +103,24 @@ export default async function SubnetsPage({
   }
   // Keep or filter the entire subnet together: keeping only the matching rows would make the grouping display for "multiple nodes on the same subnet" confusing
   const routes = [...byRoute.entries()]
-    .filter(([route, list]) => {
+    .map(([route, list]) => ({
+      route,
+      list,
+      access:
+        baseline && list.some((entry) => entry.approved) ? subnetAccess(baseline, route) : null,
+    }))
+    .filter(({ route, list, access }) => {
       if (!q) return true
       const hay = [
         route,
+        ...(access?.selected ?? []),
         ...list.map((e) => e.node.givenName),
+        ...list.flatMap((e) => e.node.ipAddresses ?? []),
         ...list.flatMap((e) => netInfo.get(e.node.id)?.lanIps ?? []),
       ]
       return hay.join(' ').toLowerCase().includes(q)
     })
-    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .sort((a, b) => a.route.localeCompare(b.route, undefined, { numeric: true }))
   const columns: ColumnDef[] = [
     { key: 'route', label: t('route') },
     { key: 'accessTags', label: t('accessTags') },
@@ -135,7 +143,7 @@ export default async function SubnetsPage({
       <VirtualTable
         minWidth="67rem"
         colSpan={visibleCount(columns, hidden)}
-        empty={t('empty')}
+        empty={q ? t('noMatches') : t('empty')}
         head={
           <>
             {show('route') && <TableHead className="w-40">{t('route')}</TableHead>}
@@ -147,8 +155,7 @@ export default async function SubnetsPage({
             <TableHead className={STICKY_ACTIONS} aria-label={t('actions')} />
           </>
         }
-        rows={routes.flatMap(([route, list]) => {
-          const access = baseline && subnetAccess(baseline, route)
+        rows={routes.flatMap(({ route, list, access }) => {
           return list.map((e, i) => ({
             key: String(`${route}:${e.node.id}`),
             cells: (
@@ -166,7 +173,7 @@ export default async function SubnetsPage({
                         '—'
                       ) : access ? (
                         <SubnetTags
-                          key={route + JSON.stringify(access.selected)}
+                          key={route + JSON.stringify(access)}
                           route={route}
                           {...access}
                         />
@@ -210,6 +217,7 @@ export default async function SubnetsPage({
                 )}
                 <TableCell className={STICKY_ACTIONS}>
                   <RouteRowActions
+                    key={`${e.approved}:${e.serving}`}
                     nodeId={e.node.id}
                     nodeName={e.node.givenName}
                     route={route}

@@ -57,14 +57,14 @@ export function RouteRowActions({
     onOk: () => void,
   ) {
     start(async () => {
-      const r = await fn()
+      const r = await fn().catch(() => ({ ok: false, error: t('unconfirmed') }))
       if (r.ok) {
         toast.success(okMsg)
         onOk()
-        router.refresh()
       } else {
         toast.error(r.error ?? common('operationFailed'))
       }
+      router.refresh()
     })
   }
 

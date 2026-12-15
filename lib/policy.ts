@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { serialize } from './serialize'
 import { HeadscaleError, setPolicy } from '@/lib/headscale'
 
 const DEFAULT_BASELINE_PATH = '/etc/headpanel/policy-baseline.json'
@@ -41,11 +42,23 @@ export function baselinePath(): string {
   return process.env.HEADPANEL_POLICY_BASELINE || DEFAULT_BASELINE_PATH
 }
 
+const state: typeof globalThis & {
+  headpanelPendingPolicy?: { path: string; original: string | null }
+} = globalThis
+
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
 export function loadBaseline(): PolicyBaseline {
   const path = baselinePath()
   let raw: string
   try {
-    raw = readFileSync(/* turbopackIgnore: true */ path, 'utf8')
+    const pending = state.headpanelPendingPolicy
+    raw =
+      pending?.path === path
+        ? (pending.original ?? '{}')
+        : readFileSync(/* turbopackIgnore: true */ path, 'utf8')
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {}
     throw new PolicyBaselineError(
@@ -62,6 +75,22 @@ export function loadBaseline(): PolicyBaseline {
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new PolicyBaselineError(`Policy baseline ${path} must be a JSON object`)
+  }
+  const { acls, tagOwners } = parsed as PolicyBaseline
+  if (
+    (acls !== undefined &&
+      (!Array.isArray(acls) ||
+        !acls.every(
+          (rule) =>
+            rule && typeof rule.action === 'string' && strings(rule.src) && strings(rule.dst),
+        ))) ||
+    (tagOwners !== undefined &&
+      (!tagOwners ||
+        typeof tagOwners !== 'object' ||
+        Array.isArray(tagOwners) ||
+        !Object.values(tagOwners).every(strings)))
+  ) {
+    throw new PolicyBaselineError('Invalid policy rules or tag owners')
   }
   return parsed as PolicyBaseline
 }
@@ -177,18 +206,8 @@ export function removeTag(tag: string): Mutator {
   }
 }
 
-// Next.js can load the policy module from multiple server chunks in the same process.
-const policyState: typeof globalThis & { headpanelPolicyWrite?: Promise<void> } = globalThis
-
 export function updateBaselineAndApply(mutate: Mutator): Promise<boolean> {
-  const write = (policyState.headpanelPolicyWrite ?? Promise.resolve()).then(() =>
-    writeBaselineAndApply(mutate),
-  )
-  policyState.headpanelPolicyWrite = write.then(
-    () => undefined,
-    () => undefined,
-  )
-  return write
+  return serialize('policy', () => writeBaselineAndApply(mutate))
 }
 
 async function writeBaselineAndApply(mutate: Mutator): Promise<boolean> {
@@ -203,6 +222,7 @@ async function writeBaselineAndApply(mutate: Mutator): Promise<boolean> {
   writeFileSync(/* turbopackIgnore: true */ path, `${policy}\n`, {
     mode: 0o600,
   })
+  state.headpanelPendingPolicy = { path, original }
   try {
     await applyPolicy(policy)
     return true
@@ -213,6 +233,8 @@ async function writeBaselineAndApply(mutate: Mutator): Promise<boolean> {
       writeFileSync(/* turbopackIgnore: true */ path, original, { mode: 0o600 })
     }
     throw e
+  } finally {
+    delete state.headpanelPendingPolicy
   }
 }
 

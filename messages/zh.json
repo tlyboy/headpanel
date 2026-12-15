@@ -296,6 +296,7 @@
     "noteCleared": "(清空)",
     "subnetChanged": "网段权限或标签已变化，请刷新后重试。",
     "routeNotApproved": "该设备尚未批准这条路由",
+    "standbyRestoreFailed": "以下设备的备份路由恢复失败，请检查批准状态：{nodes}",
     "primaryNotSwitched": "headscale 未按预期切换承载方，请刷新后确认当前状态",
     "routeApprovedAclFailed": "路由已批准，但 ACL 放通失败：{reason}。该网段可能仍不通，请检查 policy 基线",
     "routeRevokedAclFailed": "路由已撤销，但 ACL 收回失败：{reason}。请检查 policy 基线",
@@ -313,9 +314,14 @@
     "route": "网段",
     "node": "设备",
     "status": "状态",
+    "noMatches": "没有匹配的内网路由，请更换关键词或清空搜索。",
     "accessTags": "访问标签",
     "editTags": "配置 {route} 的访问标签",
     "tagHint": "选中的标签可访问该网段的所有端口。设置对所有主备路由生效，不修改设备标签、指定端口或多来源规则。",
+    "noRules": "没有可编辑的单标签规则，请先在设备页面创建标签。",
+    "adding": "将允许访问：{tags}",
+    "removing": "将撤销授权：{tags}",
+    "unconfirmed": "未能确认操作结果，请刷新核对后再重试。",
     "noTags": "未选择",
     "emptyTags": "清空后将移除该网段的单标签全端口授权。",
     "tagsSaved": "访问标签已保存",
@@ -358,7 +364,7 @@
     "makePrimaryTitle": "让 {node} 承载 {route}？",
     "makePrimaryDescription": "headscale 不支持直接指定承载方，只能先撤销其它已批准设备、逼它切过来，再把它们恢复成备份。切换瞬间该网段可能短暂中断；若中途出错，已撤销的备份会自动还原。",
     "madePrimary": "已切换承载设备",
-    "searchPlaceholder": "搜索网段 / 设备 / 局域网 IP"
+    "searchPlaceholder": "搜索网段 / 访问标签 / 设备 / IP"
   },
   "auditActions": {
     "accesskey.gen": "生成 API Key",

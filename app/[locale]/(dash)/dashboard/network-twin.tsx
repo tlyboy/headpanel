@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { OsIcon, osLabel, osLogoPath } from '@/components/os-icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { filterByTags, isServing, type TwinNetwork } from './twin'
+import { filterByTags, hasDownGateway, type TwinNetwork } from './twin'
 
 const REFRESH_MS = 30_000
 /** The hidden list exists for screen readers. Past this size the nodes page serves them better. */
@@ -66,15 +66,15 @@ function TwinList({ network, className }: { network: TwinNetwork; className?: st
           <p
             className={cn(
               'text-xs',
-              isServing(site) ? 'text-muted-foreground' : 'text-destructive',
+              hasDownGateway(site) ? 'text-destructive' : 'text-muted-foreground',
             )}
           >
-            {isServing(site)
-              ? t('twinOnline', {
+            {hasDownGateway(site)
+              ? t('twinDown')
+              : t('twinOnline', {
                   online: site.nodes.filter((n) => n.online).length,
                   total: site.nodes.length,
-                })
-              : t('twinDown')}
+                })}
           </p>
           <ul className="mt-1 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
             {site.nodes.map((node) => (

@@ -9,7 +9,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { osLabel } from '@/components/os-icon'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { isServing, type TwinNetwork } from './twin'
+import { hasDownGateway, type TwinNetwork } from './twin'
 import { getThemeColors, subscribeTheme, type TwinColors } from './twin-colors'
 import {
   buildInstances,
@@ -115,7 +115,7 @@ function HubLinks({ layout, colors }: { layout: TwinLayout; colors: TwinColors }
   const up: [number, number, number][] = []
   const down: [number, number, number][] = []
   for (const { site, x, z, nodes } of layout.sites) {
-    const target = isServing(site) ? up : down
+    const target = hasDownGateway(site) ? down : up
     for (const placed of nodes) {
       if (!placed.isGateway) continue
       target.push([0, 1.2, layout.hubZ], [x + placed.x, gatewayTop(placed), z + placed.z])
@@ -303,6 +303,12 @@ export default function TwinScene({
     fit()
   }, [fitKey, fit])
   const [hover, setHover] = useState<{ target: HitTarget; x: number; y: number } | null>(null)
+  const leaveTimer = useRef<number | undefined>(undefined)
+  function clearHover() {
+    window.clearTimeout(leaveTimer.current)
+    setHover(null)
+  }
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), [])
   const shadows = (instances?.hitTargets.length ?? 0) <= SHADOW_DEVICE_LIMIT
 
   const node = hover?.target.placed.node
@@ -314,7 +320,8 @@ export default function TwinScene({
       aria-label={label}
       tabIndex={0}
       className="absolute inset-0 cursor-grab touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={clearHover}
+      onPointerDownCapture={clearHover}
       {...camera.handlers}
     >
       {layout && instances && (
@@ -337,13 +344,17 @@ export default function TwinScene({
               onHover={(e) => {
                 if (camera.isDragging() || e.instanceId === undefined) return
                 e.stopPropagation()
+                window.clearTimeout(leaveTimer.current)
                 setHover({
                   target: instances.hitTargets[e.instanceId],
                   x: e.nativeEvent.offsetX,
                   y: e.nativeEvent.offsetY,
                 })
               }}
-              onLeave={() => setHover(null)}
+              onLeave={() => {
+                window.clearTimeout(leaveTimer.current)
+                leaveTimer.current = window.setTimeout(clearHover, 90)
+              }}
             />
           </Canvas>
           <div

@@ -6,7 +6,7 @@ import { test, vi } from 'vitest'
 import { displayTarget, legacyNodeId, routeTarget } from '../lib/audit.ts'
 import { indexIpv4Routes } from '../lib/ipv4.ts'
 import { psDownloadAndRun } from '../lib/ps-command.ts'
-import { filterByTags } from '../app/[locale]/(dash)/dashboard/twin.ts'
+import { filterByTags, hasDownGateway } from '../app/[locale]/(dash)/dashboard/twin.ts'
 import { layoutTwin } from '../app/[locale]/(dash)/dashboard/twin-layout.ts'
 import { auditActions } from '../messages/en.json'
 
@@ -200,5 +200,25 @@ test('audit cursors visit every matching row and resolve flat, dotted action key
     }
   } finally {
     sqlite?.close()
+  }
+})
+
+test('gateway warnings require a visible non-serving gateway, including after filtering', () => {
+  const site = {
+    key: 'zone',
+    nodes: devices,
+    gateways: [
+      { id: '0', serving: false },
+      { id: '1', serving: true },
+    ],
+  }
+  assert.equal(hasDownGateway(site), true)
+  for (const [tag, count] of [
+    ['blue', 1],
+    ['green', 0],
+  ]) {
+    const [filtered] = filterByTags({ sites: [site] }, [tag]).sites
+    assert.equal(filtered.gateways.length, count)
+    assert.equal(hasDownGateway(filtered), false)
   }
 })
