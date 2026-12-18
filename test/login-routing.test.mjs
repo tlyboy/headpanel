@@ -102,7 +102,13 @@ async function testBuild(basePath, fixtureDir) {
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })
-    await localizedLogin.body?.cancel()
+    const loginHtml = await localizedLogin.text()
+    const loginForm = loginHtml.match(/<form\b[^>]*id="login"[^>]*>.*?<\/form>/s)?.[0]
+    assert.ok(loginForm)
+    assert.match(loginForm, /<form\b[^>]*method="post"/i)
+    for (const hint of ['username', 'current-password', 'one-time-code']) {
+      assert.ok(loginForm.toLowerCase().includes('autocomplete="' + hint + '"'))
+    }
     assert.equal(localizedLogin.status, 200)
 
     assert.equal(localizedLogin.headers.get('x-powered-by'), null)
@@ -132,9 +138,16 @@ async function testBuild(basePath, fixtureDir) {
       signal: AbortSignal.timeout(5000),
     })
     const forms = (await security.text()).match(/<form\b[^>]*>.*?<\/form>/gs) ?? []
-    for (const label of ['生成绑定二维码', '退出其他会话']) {
+    for (const [label, id] of [
+      ['生成绑定二维码', 'two-factor'],
+      ['退出其他会话', 'revoke-sessions'],
+    ]) {
       const form = forms.find((content) => content.includes(label))
       assert.ok(form, 'Missing security form ' + label)
+      assert.ok(form.startsWith('<form ') && form.split('>')[0].includes('id="' + id + '"'))
+      assert.match(form, /<form\b[^>]*method="post"/i)
+      assert.match(form, /<input\b(?=[^>]*autocomplete="username")(?=[^>]*value="fixture")[^>]*>/i)
+      assert.match(form, /<input\b[^>]*autocomplete="current-password"/i)
       assert.match(form, /<button\b[^>]*type="submit"/)
     }
 

@@ -3,5 +3,5 @@ import { SecurityForm } from './security-form'
 
 export default async function SecurityPage() {
   const session = await requireSession()
-  return <SecurityForm initial={hasFactor(session.sub)} />
+  return <SecurityForm username={session.sub} initial={hasFactor(session.sub)} />
 }

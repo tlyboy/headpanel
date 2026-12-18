@@ -38,7 +38,7 @@ export default function LoginPage() {
             <CardDescription>{t('description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={action}>
+            <form id="login" action={action}>
               <FieldGroup>
                 <Field data-invalid={Boolean(state.error)}>
                   <FieldLabel htmlFor="username">{t('username')}</FieldLabel>
@@ -47,6 +47,8 @@ export default function LoginPage() {
                     name="username"
                     type="text"
                     autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     autoFocus
                     required
                     aria-invalid={Boolean(state.error)}
@@ -65,7 +67,14 @@ export default function LoginPage() {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="code">{t('code')}</FieldLabel>
-                  <Input id="code" name="code" autoComplete="one-time-code" />
+                  <Input
+                    id="code"
+                    name="code"
+                    type="text"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    autoComplete="one-time-code"
+                  />
                   {state.error ? <FieldError>{state.error}</FieldError> : null}
                 </Field>
                 <Field>

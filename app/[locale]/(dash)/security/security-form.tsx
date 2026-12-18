@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, type SubmitEvent } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,22 @@ import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
 import { updateSecurity } from './actions'
 
-export function SecurityForm({ initial }: { initial: boolean }) {
+function AccountField({ id, username }: { id: string; username: string }) {
+  return (
+    <input
+      type="text"
+      hidden
+      aria-hidden="true"
+      id={id}
+      name="username"
+      autoComplete="username"
+      readOnly
+      value={username}
+    />
+  )
+}
+
+export function SecurityForm({ initial, username }: { initial: boolean; username: string }) {
   const t = useTranslations('security')
   const auth = useTranslations('auth')
   const [enabled, setEnabled] = useState(initial)
@@ -17,7 +32,11 @@ export function SecurityForm({ initial }: { initial: boolean }) {
   const [notice, setNotice] = useState('')
   const [busy, start] = useTransition()
   const mode = qr ? 'confirm' : enabled ? 'disable' : 'begin'
-  function submit(action: typeof mode | 'revoke', data: FormData) {
+  function submit(action: typeof mode | 'revoke', event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const data = new FormData(form)
+    form.reset()
     setNotice('')
     start(async () => {
       const result = await updateSecurity(action, data)
@@ -73,19 +92,38 @@ export function SecurityForm({ initial }: { initial: boolean }) {
               <Button onClick={() => setCodes(undefined)}>{t('hide')}</Button>
             </div>
           )}
-          <form key={mode} className="grid gap-3" action={(data) => submit(mode, data)}>
-            {!qr && (
-              <label>
-                {auth('password')}
-                <Input required name="password" type="password" autoComplete="current-password" />
-              </label>
-            )}
-            {(enabled || qr) && (
-              <label>
-                {t(qr ? 'otp' : 'code')}
-                <Input name="code" required autoComplete="one-time-code" />
-              </label>
-            )}
+          <form
+            id="two-factor"
+            method="post"
+            className="grid gap-3"
+            onSubmit={(event) => submit(mode, event)}
+          >
+            <AccountField id="two-factor-username" username={username} />
+            <label hidden={Boolean(qr)} htmlFor="two-factor-password">
+              {auth('password')}
+              <Input
+                id="two-factor-password"
+                required
+                disabled={Boolean(qr)}
+                name="password"
+                type="password"
+                autoComplete="current-password"
+              />
+            </label>
+            <label hidden={mode === 'begin'} htmlFor="two-factor-code">
+              {t(qr ? 'otp' : 'code')}
+              <Input
+                id="two-factor-code"
+                type="text"
+                name="code"
+                required
+                disabled={mode === 'begin'}
+                autoCapitalize="none"
+                spellCheck={false}
+                inputMode={qr ? 'numeric' : 'text'}
+                autoComplete="one-time-code"
+              />
+            </label>
             <Button type="submit" disabled={busy} variant={enabled ? 'destructive' : 'default'}>
               {t(mode)}
             </Button>
@@ -114,10 +152,22 @@ export function SecurityForm({ initial }: { initial: boolean }) {
           <CardDescription>{t('idle')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-3" action={(data) => submit('revoke', data)}>
-            <label>
+          <form
+            id="revoke-sessions"
+            method="post"
+            className="grid gap-3"
+            onSubmit={(event) => submit('revoke', event)}
+          >
+            <AccountField id="revoke-username" username={username} />
+            <label htmlFor="revoke-password">
               {auth('password')}
-              <Input required name="password" type="password" autoComplete="current-password" />
+              <Input
+                id="revoke-password"
+                required
+                name="password"
+                type="password"
+                autoComplete="current-password"
+              />
             </label>
             <Button type="submit" variant="outline" disabled={busy}>
               {t('revoke')}
