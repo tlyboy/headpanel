@@ -2,7 +2,13 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import { useTheme } from 'next-themes'
-import { ChevronsUpDownIcon, ContrastIcon, LanguagesIcon, LogOutIcon } from 'lucide-react'
+import {
+  ChevronsUpDownIcon,
+  ShieldIcon,
+  ContrastIcon,
+  LanguagesIcon,
+  LogOutIcon,
+} from 'lucide-react'
 import { siGithub } from 'simple-icons'
 import { logout } from '@/app/[locale]/(dash)/actions'
 import { usePathname, useRouter } from '@/i18n/navigation'
@@ -39,6 +45,7 @@ export function SidebarUserMenu({ username }: { username: string }) {
   const pathname = usePathname()
   const router = useRouter()
   const common = useTranslations('common')
+  const nav = useTranslations('nav')
   const themeText = useTranslations('theme')
   const languageText = useTranslations('language')
   const fallback = username.slice(0, 2).toUpperCase() || 'HP'
@@ -89,6 +96,10 @@ export function SidebarUserMenu({ username }: { username: string }) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <DropdownMenuItem onClick={() => router.push('/security')}>
+                <ShieldIcon />
+                {nav('security')}
+              </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <LanguagesIcon />

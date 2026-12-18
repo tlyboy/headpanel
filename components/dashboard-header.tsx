@@ -16,6 +16,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 // List pages no longer have an h1, so the breadcrumb is the only page identifier — miss a route and it will silently display as
 // "Overview", making it impossible to tell which page you're on. Remember to update this table when adding a page.
 const routeKeys = {
+  security: 'security',
   dashboard: 'dashboard',
   nodes: 'nodes',
   preauthkeys: 'preauthKeys',

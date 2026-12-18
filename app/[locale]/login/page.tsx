@@ -62,6 +62,10 @@ export default function LoginPage() {
                     required
                     aria-invalid={Boolean(state.error)}
                   />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="code">{t('code')}</FieldLabel>
+                  <Input id="code" name="code" autoComplete="one-time-code" />
                   {state.error ? <FieldError>{state.error}</FieldError> : null}
                 </Field>
                 <Field>

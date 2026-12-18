@@ -41,7 +41,9 @@
     "submit": "Sign in",
     "pending": "Signing in...",
     "missing": "Enter your username and password",
-    "invalid": "Invalid username or password"
+    "invalid": "Invalid credentials or expired or used code",
+    "code": "Authenticator or recovery code (if enabled)",
+    "limited": "Too many attempts. Try again in 5 minutes."
   },
   "nav": {
     "daily": "Daily",
@@ -51,7 +53,8 @@
     "preauthKeys": "Join",
     "subnets": "Subnet routes",
     "audit": "Activity log",
-    "network": "Settings"
+    "network": "Settings",
+    "security": "Account security"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -398,6 +401,31 @@
     "rule.delete": "Delete access rule",
     "tag.create": "Create tag",
     "tag.delete": "Delete tag",
-    "node.setLocation": "Set device location"
+    "node.setLocation": "Set device location",
+    "security.begin": "Set up authenticator",
+    "security.confirm": "Enable",
+    "security.disable": "Disable two-factor authentication",
+    "security.revoke": "Sign out other sessions",
+    "security.fail": "Security check failed"
+  },
+  "security": {
+    "title": "Two-factor authentication",
+    "on": "Enabled. Disabling signs out other panel sessions.",
+    "off": "Off. Verify your password to set up an authenticator. Enabling signs out other panel sessions.",
+    "begin": "Set up authenticator",
+    "scan": "Scan with your authenticator and enter its six-digit code within 10 minutes.",
+    "confirm": "Enable",
+    "disable": "Disable two-factor authentication",
+    "saved": "Enabled. Use a fresh code on your next login.",
+    "disabled": "Two-factor authentication disabled.",
+    "otp": "Six-digit code",
+    "code": "Authenticator or recovery code",
+    "restart": "Start over",
+    "backup": "Save these single-use recovery codes securely. They are shown only once.",
+    "hide": "Saved, hide codes",
+    "sessions": "Panel sessions",
+    "idle": "Sign in again after 30 minutes of inactivity or 7 days. Signing out other sessions leaves connected devices online.",
+    "revoke": "Sign out other sessions",
+    "revoked": "Other panel sessions signed out."
   }
 }

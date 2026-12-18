@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'vitest'
+import Database from 'better-sqlite3'
+import { SignJWT } from 'jose'
 
 const scriptName = 'install-tailscale.sh'
 const script = await readFile(join('scripts', scriptName), 'utf8')
@@ -102,6 +104,39 @@ async function testBuild(basePath, fixtureDir) {
     })
     await localizedLogin.body?.cancel()
     assert.equal(localizedLogin.status, 200)
+
+    assert.equal(localizedLogin.headers.get('x-powered-by'), null)
+    assert.equal(localizedLogin.headers.get('x-frame-options'), 'DENY')
+    assert.equal(localizedLogin.headers.get('x-content-type-options'), 'nosniff')
+    assert.match(localizedLogin.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+    assert.equal(localizedLogin.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
+    assert.match(localizedLogin.headers.get('permissions-policy'), /camera=\(\)/)
+    const db = new Database(env.DATABASE_URL)
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS admins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (current_timestamp)
+      )`)
+      db.prepare('INSERT INTO admins(username,password_hash) VALUES (?,?)').run('fixture', 'unused')
+    } finally {
+      db.close()
+    }
+    const legacy = await new SignJWT({})
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setSubject('fixture')
+      .setExpirationTime('7d')
+      .sign(new TextEncoder().encode(env.SESSION_SECRET))
+    const security = await fetch(origin + basePath + '/zh/security', {
+      headers: { cookie: 'hs_session=' + legacy },
+      signal: AbortSignal.timeout(5000),
+    })
+    const forms = (await security.text()).match(/<form\b[^>]*>.*?<\/form>/gs) ?? []
+    for (const label of ['生成绑定二维码', '退出其他会话']) {
+      const form = forms.find((content) => content.includes(label))
+      assert.ok(form, 'Missing security form ' + label)
+      assert.match(form, /<button\b[^>]*type="submit"/)
+    }
 
     const download = await fetch(scriptURL, {
       redirect: 'manual',

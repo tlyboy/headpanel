@@ -41,7 +41,9 @@
     "submit": "登录",
     "pending": "登录中...",
     "missing": "请输入账号和密码",
-    "invalid": "账号或密码错误"
+    "invalid": "账号、密码或验证码有误，也可能已过期或已使用",
+    "code": "验证码或恢复码（未启用双因素时留空）",
+    "limited": "尝试过多，请在 5 分钟后重试"
   },
   "nav": {
     "daily": "日常",
@@ -51,7 +53,8 @@
     "preauthKeys": "接入",
     "subnets": "内网路由",
     "audit": "操作记录",
-    "network": "设置"
+    "network": "设置",
+    "security": "账号安全"
   },
   "theme": {
     "toggle": "切换主题"
@@ -398,6 +401,31 @@
     "rule.delete": "删除访问规则",
     "tag.create": "创建标签",
     "tag.delete": "删除标签",
-    "node.setLocation": "修改设备位置"
+    "node.setLocation": "修改设备位置",
+    "security.begin": "生成绑定二维码",
+    "security.confirm": "确认启用",
+    "security.disable": "关闭双因素认证",
+    "security.revoke": "退出其他会话",
+    "security.fail": "账号安全验证失败"
+  },
+  "security": {
+    "title": "双因素认证",
+    "on": "已启用。关闭后会退出其他面板会话。",
+    "off": "尚未启用。验证密码后扫码，确认启用时将退出其他面板会话。",
+    "begin": "生成绑定二维码",
+    "scan": "请用身份验证器扫码，在 10 分钟内输入 6 位验证码。",
+    "confirm": "确认启用",
+    "disable": "关闭双因素认证",
+    "saved": "已启用。下次登录请使用新的验证码。",
+    "disabled": "已关闭双因素认证。",
+    "otp": "6 位验证码",
+    "code": "验证码或一次性恢复码",
+    "restart": "重新绑定",
+    "backup": "请立即安全保存以下一次性恢复码，仅显示一次。",
+    "hide": "已保存，隐藏恢复码",
+    "sessions": "面板会话",
+    "idle": "空闲 30 分钟或登录满 7 天后需重新登录。退出其他会话不会断开已接入的设备。",
+    "revoke": "退出其他会话",
+    "revoked": "已退出其他面板会话。"
   }
 }

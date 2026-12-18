@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS admins (
   password_hash TEXT NOT NULL,
   created_at    TEXT NOT NULL DEFAULT (current_timestamp)
 );
+CREATE TABLE IF NOT EXISTS login_limits (
+  bucket TEXT PRIMARY KEY, failures INTEGER NOT NULL, until_ms INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS panel_sessions (
+  id TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL, seen INTEGER NOT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0, pending TEXT, deadline INTEGER
+);
+CREATE TABLE IF NOT EXISTS panel_factors (
+  username TEXT PRIMARY KEY, secret TEXT, counter INTEGER, recovery TEXT
+);
 CREATE TABLE IF NOT EXISTS node_meta (
   headscale_id TEXT PRIMARY KEY,
   status       TEXT NOT NULL DEFAULT 'pending',

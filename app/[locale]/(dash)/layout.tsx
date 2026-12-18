@@ -1,3 +1,4 @@
+import { SessionMonitor } from './security/session-monitor'
 import { Suspense } from 'react'
 import { getTranslations } from 'next-intl/server'
 import { requireSession } from '@/lib/auth'
@@ -9,6 +10,7 @@ import { Sidebar, SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 export default function DashLayout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
+      <SessionMonitor />
       <Suspense fallback={<Sidebar collapsible="icon" />}>
         <SessionSidebar />
       </Suspense>

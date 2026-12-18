@@ -1,7 +1,7 @@
 'use server'
 
 import { getLocale, getTranslations } from 'next-intl/server'
-import { authenticate, createSession } from '@/lib/auth'
+import { signIn } from '@/lib/auth'
 import { auditAfter } from '@/lib/db'
 import { redirect } from '@/i18n/navigation'
 
@@ -14,13 +14,14 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const username = String(formData.get('username') ?? '').trim()
   const password = String(formData.get('password') ?? '')
   if (!username || !password) return { error: t('missing') }
-  const admin = authenticate(username, password)
-  if (!admin) {
-    auditAfter('login.fail', username)
+  const result = await signIn(username, password, String(formData.get('code') ?? '').trim())
+  if ('error' in result && result.error === 'limited') return { error: t('limited') }
+  if ('error' in result) {
+    auditAfter('login.fail', username.slice(0, 128))
     return { error: t('invalid') }
   }
-  await createSession({ sub: admin.username })
-  auditAfter('login.success', admin.username, undefined, { actor: admin.username })
+
+  auditAfter('login.success', username, undefined, { actor: username })
   redirect({ href: '/dashboard', locale })
   return {}
 }

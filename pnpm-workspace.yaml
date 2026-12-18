@@ -19,4 +19,6 @@ overrides:
   fast-uri@3: ^3.1.9
   ip-address@10: ^10.7.4
   systeminformation@5: ^5.33.16
-  '@ts-morph/common>minimatch': 11.0.8
+  '@ts-morph/common>minimatch': 11.0.10
+  semver@7: ^7.8.6
+  semver@6: ^6.3.2
