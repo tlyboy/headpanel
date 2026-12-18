@@ -385,6 +385,8 @@
     "policy.setSubnetTags": "修改网段访问标签",
     "policy.allowSubnet": "ACL 放通网段",
     "policy.revokeSubnet": "ACL 收回网段",
+    "preauthkey.reveal": "查看接入密钥",
+    "preauthkey.storageFailed": "接入密钥保存失败",
     "preauthkey.create": "创建接入密钥",
     "preauthkey.delete": "删除接入密钥",
     "preauthkey.expire": "使接入密钥失效",

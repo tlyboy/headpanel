@@ -72,3 +72,35 @@ test('invalid snapshots preserve node metadata, while an explicit empty list can
     await rm(fixture, { recursive: true, force: true })
   }
 })
+
+test('key migration preserves installation commands and authenticates each record', async () => {
+  const { migrateKeys, sealKey, openKey } = await import('../lib/key-vault.ts')
+  const { default: Database } = await import('better-sqlite3')
+  const { writeFile, readFile } = await import('node:fs/promises')
+  const dir = await mkdtemp(join(tmpdir(), 'vault-'))
+  const file = join(dir, 'panel.db')
+  const db = new Database(file)
+  const path = join(dir, 'secret')
+  vi.stubEnv('HEADPANEL_KEY_FILE', path)
+  try {
+    await writeFile(path, Buffer.alloc(32, 1))
+    db.pragma('journal_mode = WAL')
+    db.exec(
+      "CREATE TABLE preauth_keys(headscale_id TEXT PRIMARY KEY,key TEXT); INSERT INTO preauth_keys VALUES ('42','fixture-private-key')",
+    )
+    assert.equal(migrateKeys(db), 1)
+    const value = db.prepare('SELECT key FROM preauth_keys').get().key
+    assert.equal(openKey('42', value), 'fixture-private-key')
+    assert.notEqual(value, sealKey('42', 'fixture-private-key'))
+    assert.throws(() => openKey('43', value))
+    assert.equal(migrateKeys(db), 0)
+    assert(!(await readFile(file)).includes('fixture-private-key'))
+    await writeFile(path, Buffer.alloc(32, 2))
+    assert.throws(() => migrateKeys(db))
+    assert.equal(db.prepare('SELECT key FROM preauth_keys').get().key, value)
+  } finally {
+    vi.unstubAllEnvs()
+    db.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})

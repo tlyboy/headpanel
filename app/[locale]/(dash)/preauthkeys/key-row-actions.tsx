@@ -33,17 +33,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useCurrentOrigin } from '@/lib/use-current-origin'
 import { useResetOnHide } from '@/lib/use-reset-on-hide'
-import { deleteKeyAction } from './actions'
+import { deleteKeyAction, revealKeyAction } from './actions'
 
 export function KeyRowActions({
   id,
-  plaintext,
   modeLabel,
   headscaleUrl,
   panelBasePath,
 }: {
   id: string
-  plaintext?: string
   modeLabel: string
   headscaleUrl: string
   panelBasePath: string
@@ -52,10 +50,15 @@ export function KeyRowActions({
   const common = useTranslations('common')
   const router = useRouter()
   const [pending, start] = useTransition()
+  const [plaintext, setPlaintext] = useState<string | null>(null)
   const [cmdOpen, setCmdOpen] = useState(false)
+  function closeCommands() {
+    setCmdOpen(false)
+    setPlaintext(null)
+  }
   const [delOpen, setDelOpen] = useState(false)
   useResetOnHide(() => {
-    setCmdOpen(false)
+    closeCommands()
     setDelOpen(false)
   })
   const panel = `${useCurrentOrigin()}${panelBasePath}`
@@ -80,7 +83,19 @@ export function KeyRowActions({
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setCmdOpen(true)}>
+          <DropdownMenuItem
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                try {
+                  setPlaintext(await revealKeyAction(id))
+                  setCmdOpen(true)
+                } catch {
+                  toast.error(common('operationFailed'))
+                }
+              })
+            }
+          >
             {t('installCommands')}
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => setDelOpen(true)}>
@@ -89,7 +104,12 @@ export function KeyRowActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={cmdOpen} onOpenChange={setCmdOpen}>
+      <Dialog
+        open={cmdOpen}
+        onOpenChange={(open) => {
+          if (!open) closeCommands()
+        }}
+      >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('commandsTitle', { mode: modeLabel })}</DialogTitle>

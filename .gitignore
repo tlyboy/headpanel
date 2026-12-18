@@ -49,3 +49,4 @@ next-env.d.ts
 
 # 应用运行时数据（SQLite）
 /data/
+*.vault

@@ -1,0 +1,15 @@
+[Unit]
+Description=Headpanel local host operation
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/headpanel-host.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/headscale /run/headpanel-prefix
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+RuntimeMaxSec=85

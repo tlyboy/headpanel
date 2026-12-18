@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { getTranslations } from 'next-intl/server'
+import { openKey, sealKey } from '@/lib/key-vault'
 import { eq } from 'drizzle-orm'
 import { requireSession } from '@/lib/auth'
 import { approvedTag, resolveDefaultHsUser } from '@/lib/default-zone'
@@ -44,21 +45,22 @@ export async function createKeyAction(input: {
       expiration,
       aclTags,
     })
-    // Store the plaintext (Headscale only returns a masked value later) so each key's dialog can build the installation command.
+
     try {
+      const encrypted = sealKey(k.id, k.key)
       db.insert(preauthKeys)
         .values({
           headscaleId: k.id,
-          key: k.key,
+          key: encrypted,
           mode: input.mode,
         })
         .onConflictDoUpdate({
           target: preauthKeys.headscaleId,
-          set: { key: k.key, mode: input.mode },
+          set: { key: encrypted, mode: input.mode },
         })
         .run()
     } catch {
-      // Failure to back up the plaintext does not affect key creation.
+      auditAfter('preauthkey.storageFailed', k.id, undefined, { actor: session.sub })
     }
     auditAfter(
       'preauthkey.create',
@@ -81,7 +83,7 @@ export async function deleteKeyAction(id: string): Promise<KeyResult> {
     try {
       db.delete(preauthKeys).where(eq(preauthKeys.headscaleId, id)).run()
     } catch {
-      /* Failure to delete the local plaintext record can be ignored. */
+      /* Failure to delete the local record can be ignored. */
     }
     auditAfter('preauthkey.delete', id, undefined, { actor: session.sub })
     revalidatePath('/preauthkeys')
@@ -89,4 +91,14 @@ export async function deleteKeyAction(id: string): Promise<KeyResult> {
   } catch (e) {
     return { ok: false, error: errMsg(e, t('unknown')) }
   }
+}
+
+export async function revealKeyAction(id: string): Promise<string | null> {
+  const session = await requireSession()
+  if (typeof id !== 'string') return null
+  const row = db.select().from(preauthKeys).where(eq(preauthKeys.headscaleId, id)).get()
+  if (!row) return null
+  const value = openKey(id, row.key)
+  auditAfter('preauthkey.reveal', id, undefined, { actor: session.sub })
+  return value
 }

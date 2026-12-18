@@ -140,10 +140,22 @@ async function runCommand(bin: string, args: string[]): Promise<void> {
   }
 }
 
+async function hostCommand(command: string): Promise<string> {
+  const { stdout } = await pexec(
+    '/usr/bin/python3',
+    ['-I', requiredEnv('HEADPANEL_HOST_HELPER'), command],
+    { timeout: 90000 },
+  )
+  if (!stdout.trim()) throw new Error('Headscale host operation failed')
+  return JSON.parse(stdout)
+}
+
 export async function readHeadscaleNetworkConfig(): Promise<HeadscaleNetworkConfig> {
   requireHeadscaleHostControl()
   const configPath = requiredEnv('HEADSCALE_CONFIG_PATH')
-  const config = await readFile(/* turbopackIgnore: true */ configPath, 'utf8')
+  const config = process.env.HEADPANEL_HOST_HELPER
+    ? await hostCommand('prefixes')
+    : await readFile(/* turbopackIgnore: true */ configPath, 'utf8')
   return { configPath, ...parsePrefixes(config) }
 }
 
@@ -151,6 +163,7 @@ export async function updateHeadscaleIpv4Prefix(nextPrefix: string): Promise<Upd
   requireHeadscaleHostControl()
   const configPath = requiredEnv('HEADSCALE_CONFIG_PATH')
   const ipv4Prefix = validateTailscaleIpv4Prefix(nextPrefix)
+  if (process.env.HEADPANEL_HOST_HELPER) return { backupPath: await hostCommand(ipv4Prefix) }
   const current = await readFile(/* turbopackIgnore: true */ configPath, 'utf8')
   const old = parsePrefixes(current).ipv4Prefix
   if (old === ipv4Prefix) throw new Error('The new prefix is the same as the current prefix')

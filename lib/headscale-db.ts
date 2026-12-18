@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import Database from 'better-sqlite3'
 import { inCidr, parseIpv4 } from './ipv4'
@@ -137,11 +138,21 @@ function openDb(): Database.Database | null {
  */
 export function readNodeNetInfo(): Map<string, NodeNetInfo> {
   const out = new Map<string, NodeNetInfo>()
-  const db = openDb()
-  if (!db) return out
   let rows: HeadscaleNodeRow[]
   try {
-    rows = db.prepare('SELECT id, endpoints, host_info FROM nodes').all() as HeadscaleNodeRow[]
+    if (process.env.HEADPANEL_HOST_HELPER) {
+      rows = JSON.parse(
+        execFileSync('/usr/bin/python3', ['-I', process.env.HEADPANEL_HOST_HELPER, 'nodes'], {
+          encoding: 'utf8',
+          timeout: 3000,
+          maxBuffer: 8388608,
+        }),
+      )
+    } else {
+      const db = openDb()
+      if (!db) return out
+      rows = db.prepare('SELECT id, endpoints, host_info FROM nodes').all() as HeadscaleNodeRow[]
+    }
   } catch {
     return out
   }

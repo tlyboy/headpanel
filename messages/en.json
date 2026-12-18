@@ -385,6 +385,8 @@
     "policy.setSubnetTags": "Change subnet access tags",
     "policy.allowSubnet": "Allow subnet in ACL",
     "policy.revokeSubnet": "Remove subnet from ACL",
+    "preauthkey.reveal": "View pre-auth key",
+    "preauthkey.storageFailed": "Failed to store pre-auth key",
     "preauthkey.create": "Create pre-auth key",
     "preauthkey.delete": "Delete pre-auth key",
     "preauthkey.expire": "Expire pre-auth key",

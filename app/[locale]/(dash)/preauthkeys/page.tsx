@@ -4,8 +4,6 @@ import { getDefaultHeadscaleConnection, listPreAuthKeys } from '@/lib/headscale'
 import { getPanelBasePath } from '@/lib/panel-base-path'
 import { requireSession } from '@/lib/auth'
 import { pruneOrphanKeys } from '@/lib/keys-sync'
-import { db } from '@/lib/db'
-import { preauthKeys as preauthKeysTable } from '@/lib/db/schema'
 import { fmtTime, isNever } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { TableHead, TableCell } from '@/components/ui/table'
@@ -64,7 +62,7 @@ export default async function PreAuthKeysPage({
   const headscaleUrl = getDefaultHeadscaleConnection().serverUrl
   const panelBasePath = getPanelBasePath()
   const keys = await listPreAuthKeys()
-  // Also delete local plaintext backups for keys that no longer exist on the headscale side
+  // Also delete local backups for keys that no longer exist on the headscale side
   pruneOrphanKeys(keys)
   // Keys are masked in the list, but the prefix is enough to identify one
   const shown = q ? keys.filter((k) => [k.id, k.key].join(' ').toLowerCase().includes(q)) : keys
@@ -72,14 +70,6 @@ export default async function PreAuthKeysPage({
   // Rendered per request (requireSession above reads the cookie), so we use the current time to check whether keys have expired, as expected
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now()
-
-  // Local plaintext backup: headscaleId -> plaintext key
-  const plain = new Map<string, string>()
-  try {
-    for (const r of db.select().from(preauthKeysTable).all()) plain.set(r.headscaleId, r.key)
-  } catch {
-    /* Ignore cases such as a missing table */
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -114,7 +104,9 @@ export default async function PreAuthKeysPage({
               <>
                 {show('id') && <TableCell className="text-muted-foreground">{k.id}</TableCell>}
                 {show('key') && (
-                  <TableCell className="truncate font-mono text-xs">{k.key}</TableCell>
+                  <TableCell className="truncate font-mono text-xs">
+                    {k.key.length > 12 ? k.key.slice(0, 8) + '…' : '••••'}
+                  </TableCell>
                 )}
                 {show('mode') && (
                   <TableCell>
@@ -142,7 +134,6 @@ export default async function PreAuthKeysPage({
                 <TableCell className={STICKY_ACTIONS}>
                   <KeyRowActions
                     id={k.id}
-                    plaintext={plain.get(k.id)}
                     modeLabel={t(m.key)}
                     headscaleUrl={headscaleUrl}
                     panelBasePath={panelBasePath}

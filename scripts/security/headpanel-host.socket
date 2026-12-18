@@ -1,0 +1,12 @@
+[Unit]
+Description=Headpanel local host operations
+[Socket]
+ListenStream=/run/headpanel-host.sock
+SocketMode=0660
+SocketGroup=headpanel
+Accept=yes
+TriggerLimitIntervalSec=60s
+TriggerLimitBurst=10000
+MaxConnections=16
+[Install]
+WantedBy=sockets.target

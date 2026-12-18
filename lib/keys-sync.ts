@@ -5,8 +5,8 @@ import { db } from '@/lib/db'
 import { preauthKeys } from '@/lib/db/schema'
 import { type HsPreAuthKey } from '@/lib/headscale'
 
-// Remove rows from local preauth_keys that no longer exist in headscale (plaintext keys should not persist long-term).
-// The input must be the full list just fetched from headscale; always skip an empty list to avoid clearing all plaintext backups
+// Remove rows from local preauth_keys that no longer exist in headscale (keys should not persist long-term).
+// The input must be the full list just fetched from headscale; always skip an empty list to avoid clearing all backups
 // if the API unexpectedly returns nothing.
 export function pruneOrphanKeys(liveKeys: HsPreAuthKey[]): void {
   if (liveKeys.length === 0) return

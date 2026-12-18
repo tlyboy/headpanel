@@ -38,8 +38,6 @@ export const auditLog = sqliteTable('audit_log', {
   actor: text('actor'), // Operator username
 })
 
-// Plaintext backup of preauthkeys (headscale returns plaintext only once at creation; lists/CLI show masked values;
-// storing it here lets us assemble a complete installation command for each key later. Only local SQLite with 120 permissions + 600 permissions)
 export const preauthKeys = sqliteTable('preauth_keys', {
   headscaleId: text('headscale_id').primaryKey(),
   key: text('key').notNull(),

@@ -7,6 +7,7 @@ import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { auditLog } from './schema'
 import * as schema from './schema'
+import { migrateKeys } from '../key-vault'
 import { requiredEnv } from '@/lib/env'
 
 function createDb() {
@@ -20,7 +21,6 @@ function createDb() {
   const sqlite = new Database(/* turbopackIgnore: true */ dbFile)
   sqlite.pragma('journal_mode = WAL')
 
-  // Store preauthkey in plaintext, with stricter file permissions (directory 700 + database file 600)
   try {
     if (dir) chmodSync(/* turbopackIgnore: true */ dir, 0o700)
     for (const f of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`]) {
@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS preauth_keys (
     if (hasColumn(table, column)) sqlite.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`)
   }
 
+  migrateKeys(sqlite)
   return instance
 }
 
