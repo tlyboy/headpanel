@@ -79,13 +79,12 @@ export function ListFilters({
   }
 
   return (
-    <div className="flex items-start justify-between gap-2">
-      {/* The left group wraps on its own, while the column filter stays pinned to the right — otherwise, on narrow screens it wraps to the far left of the next row */}
-      <div className="flex flex-1 flex-wrap items-center gap-2">
+    <div className="flex items-start justify-between gap-2 max-sm:flex-wrap max-sm:items-center max-sm:[&_button]:min-h-10">
+      <div className="flex flex-1 flex-wrap items-center gap-2 max-sm:contents">
         {searchable && (
           <>
             <form
-              className="relative"
+              className="relative max-sm:w-full"
               onSubmit={(e) => {
                 e.preventDefault()
                 submitSearch()
@@ -101,7 +100,8 @@ export function ListFilters({
                 // Filter on blur: the button just provides an explicit option, without affecting people who prefer Enter or simply click away
                 onBlur={submitSearch}
                 placeholder={placeholder}
-                className="w-56 pl-8"
+                aria-label={placeholder}
+                className="w-56 pl-8 max-sm:h-10 max-sm:w-full"
               />
             </form>
 
@@ -132,7 +132,7 @@ export function ListFilters({
             ))}
 
             <Button disabled={pending} onClick={submitSearch}>
-              <Search />
+              <Search className="max-sm:hidden" />
               {t('search')}
             </Button>
             {/* Always visible and clickable: making it appear and disappear would cause the buttons after it to jump left and right, while a disabled button
@@ -151,7 +151,7 @@ export function ListFilters({
         {actions}
       </div>
 
-      {columns}
+      {columns && <div className="max-sm:ml-auto">{columns}</div>}
     </div>
   )
 }

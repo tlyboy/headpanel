@@ -64,22 +64,36 @@ export function SubnetTags({
         setOpen(value)
       }}
     >
-      <DialogTrigger render={<Button variant="outline" size="sm" aria-label={title} />}>
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-w-full max-sm:h-10"
+            aria-label={title}
+            title={selected.map(tagLabel).join(', ') || title}
+          />
+        }
+      >
         <span className="max-w-48 truncate">
           {selected.map(tagLabel).join(', ') || t('noTags')}
         </span>
         <Pencil />
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90svh] overflow-y-auto [&_label]:break-all [&_label]:whitespace-normal">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t('tagHint')}</DialogDescription>
         </DialogHeader>
         {!options.length && <p className="text-sm">{t('noRules')}</p>}
-        <fieldset aria-busy={pending} disabled={pending} className="max-h-64 overflow-y-auto p-1">
+        <fieldset
+          aria-busy={pending}
+          disabled={pending}
+          className="max-h-64 overflow-y-auto p-1 [&_label]:min-h-10 [&_label]:rounded-md [&_label]:px-3 [&_label]:hover:bg-muted [&_label:has([data-checked])]:bg-primary/10"
+        >
           <TagChecklist options={options} picked={picked} onChange={setPicked} />
         </fieldset>
-        <div role="status" className="space-y-1 text-sm break-words">
+        <div role="status" className="space-y-1 text-sm break-words empty:hidden">
           {added.length > 0 && <p>{t('adding', { tags: added.map(tagLabel).join(', ') })}</p>}
           {removed.length > 0 && (
             <p className="text-destructive">

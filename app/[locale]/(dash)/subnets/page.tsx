@@ -25,6 +25,7 @@ import { STICKY_ACTIONS } from '@/lib/table'
 import { loadBaseline, subnetAccess, PolicyBaselineError } from '@/lib/policy'
 import { SubnetTags } from './subnet-tags'
 import { RouteRowActions } from './row-actions'
+import styles from './routes.module.css'
 
 const PAGE = 'subnets'
 
@@ -141,6 +142,7 @@ export default async function SubnetsPage({
       />
 
       <VirtualTable
+        className={styles.routes}
         minWidth="67rem"
         colSpan={visibleCount(columns, hidden)}
         empty={q ? t('noMatches') : t('empty')}
@@ -161,13 +163,15 @@ export default async function SubnetsPage({
             cells: (
               <>
                 {show('route') && (
-                  <TableCell className="font-mono text-xs">
+                  <TableCell
+                    className={`${styles.cidr} font-mono text-xs wrap-anywhere whitespace-normal`}
+                  >
                     {/* When multiple rows share a subnet, show the subnet only on the first row to visually group them */}
-                    {i === 0 ? route : ''}
+                    <span className={i ? 'sm:hidden' : undefined}>{route}</span>
                   </TableCell>
                 )}
                 {show('accessTags') && (
-                  <TableCell>
+                  <TableCell className={styles.tags} data-label={t('accessTags')}>
                     {i === 0 &&
                       (!list.some((entry) => entry.approved) ? (
                         '—'
@@ -183,20 +187,22 @@ export default async function SubnetsPage({
                   </TableCell>
                 )}
                 {show('node') && (
-                  <TableCell className="truncate text-sm" title={e.node.givenName}>
-                    {e.node.givenName}
-                    <span className="ml-2 font-mono text-xs text-muted-foreground">
+                  <TableCell className={styles.device} title={e.node.givenName}>
+                    <span className="block wrap-anywhere whitespace-normal">
+                      {e.node.givenName}
+                    </span>
+                    <span className="block font-mono text-xs text-muted-foreground">
                       {pickIpv4(e.node.ipAddresses) ?? '—'}
                     </span>
                   </TableCell>
                 )}
                 {show('lanIp') && (
-                  <TableCell className="text-xs">
+                  <TableCell data-label={t('lanIp')} className="text-xs">
                     <LanIpCell ips={netInfo.get(e.node.id)?.lanIps ?? []} />
                   </TableCell>
                 )}
                 {show('status') && (
-                  <TableCell>
+                  <TableCell className={styles.status}>
                     {e.serving ? (
                       <Badge variant="success">{t('serving')}</Badge>
                     ) : e.approved ? (
@@ -207,7 +213,7 @@ export default async function SubnetsPage({
                   </TableCell>
                 )}
                 {show('advertising') && (
-                  <TableCell>
+                  <TableCell data-label={t('advertising')}>
                     {e.available ? (
                       common('yes')
                     ) : (

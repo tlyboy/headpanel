@@ -330,8 +330,8 @@
     "actions": "Actions",
     "empty": "No subnet routes yet. Advertise one on a client first — see below.",
     "serving": "Serving",
-    "standby": "Approved · standby",
-    "pending": "Awaiting approval",
+    "standby": "Standby",
+    "pending": "Pending",
     "approve": "Approve",
     "revoke": "Revoke",
     "approved": "Subnet approved",
@@ -364,7 +364,7 @@
     "makePrimaryTitle": "Let {node} serve {route}?",
     "makePrimaryDescription": "headscale offers no way to pin the serving node, so the others are revoked to force the switch and then restored as standbys. The subnet may drop briefly during the switch; if anything fails midway, the revoked standbys are restored automatically.",
     "madePrimary": "Serving node switched",
-    "searchPlaceholder": "Search subnet / access tag / device / IP"
+    "searchPlaceholder": "Subnet, tag, device or IP"
   },
   "auditActions": {
     "accesskey.gen": "Generate API key",

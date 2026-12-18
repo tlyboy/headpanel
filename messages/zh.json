@@ -364,7 +364,7 @@
     "makePrimaryTitle": "让 {node} 承载 {route}？",
     "makePrimaryDescription": "headscale 不支持直接指定承载方，只能先撤销其它已批准设备、逼它切过来，再把它们恢复成备份。切换瞬间该网段可能短暂中断；若中途出错，已撤销的备份会自动还原。",
     "madePrimary": "已切换承载设备",
-    "searchPlaceholder": "搜索网段 / 访问标签 / 设备 / IP"
+    "searchPlaceholder": "搜索网段、标签、设备或 IP"
   },
   "auditActions": {
     "accesskey.gen": "生成 API Key",
