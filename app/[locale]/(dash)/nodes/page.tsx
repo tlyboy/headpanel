@@ -5,7 +5,7 @@ import { requireSession } from '@/lib/auth'
 import { declaredTags } from '@/lib/policy'
 import { readNodeNetInfo } from '@/lib/headscale-db'
 import { fmtTime, pickIpv4, tagLabel } from '@/lib/format'
-import { approvedTag } from '@/lib/default-zone'
+import { approvedTag, defaultHsUserName } from '@/lib/default-zone'
 import { ListFilters } from '@/components/list-filters'
 import { ColumnFilter } from '@/components/column-filter'
 import {
@@ -16,6 +16,7 @@ import {
   type ColumnDef,
 } from '@/components/columns'
 import { LocationCell } from './location-cell'
+import { RegisterNode } from './register-node'
 import { PendingCard } from './pending-card'
 import { NodeSelection, RowSelect, SelectAll, TagCell } from './selection'
 import { NodeRowActions } from './row-actions'
@@ -144,6 +145,7 @@ export default async function NodesPage({
         />
       )}
       <ListFilters
+        actions={<RegisterNode user={defaultHsUserName()} />}
         placeholder={t('searchPlaceholder')}
         columns={<ColumnFilter page={PAGE} columns={columns} hidden={[...hidden]} />}
         selects={[

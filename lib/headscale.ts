@@ -189,6 +189,18 @@ export class HeadscaleClient {
     })
   }
 
+  async registerNode(authId: string, user: string): Promise<HsNode> {
+    const data = await this.request<{ node: HsNode }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ authId, user }),
+      redirect: 'error',
+    })
+    if (!data?.node?.id || !data.node.givenName) {
+      throw new HeadscaleError(502, 'Invalid registration response')
+    }
+    return data.node
+  }
+
   async getNode(id: string): Promise<HsNode> {
     const data = await this.request<{ node: HsNode }>(`/node/${id}`)
     return data.node
@@ -300,6 +312,8 @@ function defaultClient(): HeadscaleClient {
 
 export const getHeadscaleVersion = () => defaultClient().getVersion()
 export const listNodes = () => defaultClient().listNodes()
+export const registerNode = (authId: string, user: string) =>
+  defaultClient().registerNode(authId, user)
 export const getNode = (id: string) => defaultClient().getNode(id)
 export const renameNode = (id: string, newName: string) => defaultClient().renameNode(id, newName)
 export const expireNode = (id: string) => defaultClient().expireNode(id)

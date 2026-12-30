@@ -157,6 +157,16 @@
     "allLocations": "All locations",
     "allSystems": "All systems"
   },
+  "registration": {
+    "title": "Register by link",
+    "description": "Register a trusted device on this Headscale server as {user}. Review new untagged devices in the pending list and assign tags after registration.",
+    "label": "Registration link or auth ID",
+    "submit": "Register device",
+    "success": "Registered {name} ({ip})",
+    "invalid": "Enter a /register/ link or an auth ID starting with hskey-authreq-.",
+    "missing": "Request not found. Check the default user and auth ID. Get a fresh link if it expired or was used.",
+    "failed": "Could not confirm registration. Refresh the device list before checking Headscale connectivity and API permissions."
+  },
   "pending": {
     "title": "{count} device(s) waiting for approval",
     "description": "Pick tags when approving and the device gets access right away. Rejecting removes the device from the network.",
@@ -379,6 +389,7 @@
     "login.success": "Sign-in",
     "logout": "Sign-out",
     "network.prefix.v4.update": "Change IPv4 pool",
+    "node.register": "Register by link",
     "node.approve": "Approve node",
     "node.delete": "Delete node",
     "node.note": "Edit note",

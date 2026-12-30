@@ -157,6 +157,16 @@
     "allLocations": "全部位置",
     "allSystems": "全部系统"
   },
+  "registration": {
+    "title": "链接授权",
+    "description": "将设备注册到当前 Headscale，使用用户 {user}。请只授权可信设备。未带标签的新设备注册后，请在待审批列表核对设备并分配标签。",
+    "label": "注册链接或授权 ID",
+    "submit": "确认注册",
+    "success": "已注册 {name}（{ip}）",
+    "invalid": "请输入完整的 /register/ 链接或以 hskey-authreq- 开头的授权 ID。",
+    "missing": "未找到注册请求。请检查默认用户和授权 ID，若链接已过期或使用过，请重新获取。",
+    "failed": "无法确认注册结果。请先刷新设备列表，再检查 Headscale 连接和 API 权限。"
+  },
   "pending": {
     "title": "{count} 台设备等待审批",
     "description": "批准时选好标签，设备马上按标签获得访问权限。拒绝会把设备从网络中删除。",
@@ -379,6 +389,7 @@
     "login.success": "登录成功",
     "logout": "退出登录",
     "network.prefix.v4.update": "修改 IPv4 地址池",
+    "node.register": "链接授权",
     "node.approve": "审批设备",
     "node.delete": "删除设备",
     "node.note": "修改备注",

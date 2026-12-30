@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { getTranslations } from 'next-intl/server'
 import { requireSession } from '@/lib/auth'
+import { registrationId } from '@/lib/registration'
+import { pickIpv4 } from '@/lib/format'
 import { nodeTarget } from '@/lib/audit'
 import { auditAfter } from '@/lib/db'
 import { addTag, declaredTags, removeTag, updateBaselineAndApply } from '@/lib/policy'
@@ -13,6 +15,7 @@ import {
   expireNode,
   getNode,
   listNodes,
+  registerNode,
   renameNode,
   setNodeTags,
   HeadscaleError,
@@ -26,6 +29,26 @@ export interface ActionResult {
 function fail(e: unknown, unknownMessage: string): ActionResult {
   if (e instanceof HeadscaleError) return { ok: false, error: e.message }
   return { ok: false, error: e instanceof Error ? e.message : unknownMessage }
+}
+
+export async function registerNodeAction(input: string) {
+  const session = await requireSession()
+  const t = await getTranslations('registration')
+  const id = registrationId(input)
+  if (!id) return { ok: false as const, error: t('invalid') }
+  const user = defaultHsUserName()
+  let node
+  try {
+    node = await registerNode(id, user)
+  } catch (error) {
+    // Headscale errors can echo the one-time auth ID.
+    const missing = error instanceof HeadscaleError && [400, 404, 410].includes(error.status)
+    return { ok: false as const, error: t(missing ? 'missing' : 'failed') }
+  }
+  auditAfter('node.register', nodeTarget(node), user, { actor: session.sub })
+  revalidatePath('/[locale]/nodes', 'page')
+  revalidatePath('/[locale]/dashboard', 'page')
+  return { ok: true as const, name: node.givenName, ip: pickIpv4(node.ipAddresses) ?? '—' }
 }
 
 export async function renameNodeAction(id: string, newName: string): Promise<ActionResult> {
